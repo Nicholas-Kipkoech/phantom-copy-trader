@@ -1,244 +1,278 @@
 "use client";
 
+import { useState } from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
 import {
-  LineChart,
   TrendingUp,
+  LineChart,
   Lock,
   ShieldCheck,
   Users,
   Zap,
-  CreditCard,
   CheckCircle,
   Globe,
   Copy,
-  DollarSign,
-  Clock,
   BarChart3,
   Target,
-  Star,
-  Award,
-  PlayCircle,
   ArrowRight,
   Menu,
   X,
   ChevronDown,
-  MessageSquare,
+  PieChart,
+  Repeat,
+  BrainCircuit,
+  BriefcaseBusiness,
+  CalendarDays,
+  Activity,
+  ChartNoAxesCombined,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { useState } from "react";
+
+/* -------------------------------------------------------------------------- */
+/*                                BRAND LOGO                                  */
+/* -------------------------------------------------------------------------- */
+
+function StockPilotLogo({ footer = false }: { footer?: boolean }) {
+  return (
+    <Link
+      href="/"
+      aria-label="StockPilot home"
+      className="flex items-center shrink-0"
+    >
+      <div
+        className={`relative overflow-hidden ${
+          footer ? "h-12 w-[190px]" : "h-11 w-[185px] sm:w-[205px]"
+        }`}
+      >
+        <Image
+          src="/stockpilot-logo.png"
+          alt="StockPilot - Your portfolio. On autopilot."
+          fill
+          priority={!footer}
+          sizes={footer ? "190px" : "205px"}
+          className="object-cover object-center"
+        />
+      </div>
+    </Link>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                  CONTENT                                   */
+/* -------------------------------------------------------------------------- */
 
 const HERO_FEATURES = [
-  "Bank-grade encryption",
-  "Regulated forex broker",
-  "Instant deposits & withdrawals",
+  "Automated investing",
+  "Portfolio tracking",
+  "Customizable risk settings",
 ];
 
 const CORE_FEATURES = [
   {
-    icon: <Copy className="h-10 w-10 text-white" />,
-    title: "Copy Trading",
-    text: "Automatically copy trades from top-performing traders. Set your risk level and let experts trade for you.",
+    icon: <Copy className="h-10 w-10 text-emerald-400" />,
+    title: "Stock Copy Trading",
+    text: "Explore investment strategies and simulate following portfolios. Review holdings, allocation and historical performance before choosing a strategy to experiment with.",
   },
+
   {
-    icon: <DollarSign className="h-10 w-10 text-white" />,
-    title: "Ultra-Low Spreads",
-    text: "Tight spreads starting from 0.0 pips. No commission on major pairs. Transparent pricing with zero hidden fees.",
-  },
-  {
-    icon: <Clock className="h-10 w-10 text-white" />,
-    title: "Fast Payouts",
-    text: "Withdraw your profits in minutes, not days. Same-day processing for all withdrawal methods.",
+    icon: <PieChart className="h-10 w-10 text-emerald-400" />,
+    title: "Portfolio Management",
+    text: "Monitor your real stocks and ETFs in one place. Track portfolio allocation, performance, exposure and changes over time.",
   },
 ];
 
 const PLATFORM_FEATURES = [
   {
-    icon: <BarChart3 className="h-10 w-10 text-white" />,
-    title: "MT5 Trading Platform",
-    text: "Professional MetaTrader 5 with advanced charting, indicators, and automated trading.",
+    icon: <BarChart3 className="h-10 w-10 text-emerald-400" />,
+    title: "Portfolio Analytics",
+    text: "Understand your portfolio performance, asset allocation, historical returns and investment exposure.",
   },
   {
-    icon: <LineChart className="h-10 w-10 text-white" />,
-    title: "Live Forex Prices",
-    text: "Real-time quotes for 50+ currency pairs with ultra-low latency execution.",
+    icon: <LineChart className="h-10 w-10 text-cyan-400" />,
+    title: "Stock Market Insights",
+    text: "Explore stocks and ETFs, follow market movements and monitor the companies in your portfolio.",
   },
   {
-    icon: <Users className="h-10 w-10 text-white" />,
-    title: "Copy Trading Network",
-    text: "Connect with thousands of successful traders. Browse performance stats and copy the best.",
+    icon: <Users className="h-10 w-10 text-emerald-400" />,
+    title: "Copy Investment Strategies",
+    text: "Discover investment strategies and examine their holdings, allocation and historical performance.",
   },
   {
-    icon: <Target className="h-10 w-10 text-white" />,
-    title: "Risk Management Tools",
-    text: "Built-in stop loss, take profit, and position sizing tools to protect your capital.",
+    icon: <Lock className="h-10 w-10 text-emerald-400" />,
+    title: "Account Security",
+    text: "Access your account through secure authentication and carefully managed account permissions.",
   },
   {
-    icon: <Lock className="h-10 w-10 text-white" />,
-    title: "Secure & Regulated",
-    text: "Your funds are protected with segregated accounts and industry-leading security.",
-  },
-  {
-    icon: <Zap className="h-10 w-10 text-white" />,
-    title: "Lightning Execution",
-    text: "Execute trades in milliseconds with our advanced trading infrastructure.",
-  },
-];
-
-const STATS = [
-  { value: "50,000+", label: "Active Traders" },
-  { value: "$2.5B+", label: "Traded Volume" },
-  { value: "150+", label: "Countries" },
-  { value: "24/7", label: "Support" },
-];
-
-const TESTIMONIALS = [
-  {
-    name: "Michael Chen",
-    role: "Professional Trader",
-    avatar: "MC",
-    rating: 5,
-    text: "The copy trading feature changed everything for me. I'm making consistent profits by following top traders. The platform is intuitive and the execution is lightning fast.",
-    profit: "+$12,450",
-  },
-  {
-    name: "Sarah Johnson",
-    role: "Beginner Investor",
-    avatar: "SJ",
-    rating: 5,
-    text: "As someone new to forex trading, copy trading was a game-changer. I started with $500 and now have over $2,000 in just 3 months. The risk management tools are excellent.",
-    profit: "+$1,500",
-  },
-  {
-    name: "David Rodriguez",
-    role: "Day Trader",
-    avatar: "DR",
-    rating: 5,
-    text: "Ultra-low spreads and instant execution make this my go-to platform. The MT5 integration is seamless and the copy trading network has some incredible traders.",
-    profit: "+$8,200",
+    icon: <Zap className="h-10 w-10 text-cyan-400" />,
+    title: "Automated Portfolio Tools",
+    text: "Organize  recurring contributions, investment preferences and portfolio monitoring in one dashboard.",
   },
 ];
 
 const HOW_IT_WORKS = [
   {
-    step: "1",
-    title: "Create Account",
+    step: "01",
+    title: "Create Your Account",
     description:
-      "Sign up in minutes with just your email. No credit card required.",
+      "Register and create your StockPilot profile to explore the platform.",
     icon: <Users className="h-8 w-8" />,
   },
   {
-    step: "2",
-    title: "Deposit Funds",
+    step: "02",
+    title: "Set Your Goals",
     description:
-      "Fund your account with BTC or USDT. Instant deposits, no waiting.",
-    icon: <CreditCard className="h-8 w-8" />,
+      "Explore investment objectives, preferred assets and different risk scenarios.",
+    icon: <Target className="h-8 w-8" />,
   },
   {
-    step: "3",
-    title: "Choose Traders",
+    step: "03",
+    title: "Choose a Strategy",
     description:
-      "Browse verified traders, check their stats, and select the best ones.",
+      "Explore stock portfolios and experiment with different investment strategies.",
     icon: <Copy className="h-8 w-8" />,
   },
   {
-    step: "4",
-    title: "Start Trading",
+    step: "04",
+    title: "Automate Your Plan",
     description:
-      "Copy trades automatically or trade manually. Withdraw profits anytime.",
+      "Configure  recurring investments and monitor how your strategy performs.",
     icon: <TrendingUp className="h-8 w-8" />,
   },
 ];
 
 const FAQ_ITEMS = [
   {
-    q: "Is copy trading safe?",
-    a: "Yes, copy trading is safe when done responsibly. We provide risk management tools, verified traders, and you can set your own risk limits. Always invest only what you can afford to lose.",
+    q: "What is stock copy trading?",
+    a: "Stock copy trading is an approach where someone follows another investment strategy or portfolio. StockPilot lets you explore and simulate this process for educational purposes.",
   },
   {
-    q: "What are the fees?",
-    a: "We offer ultra-low spreads starting from 0.0 pips on major pairs with no commission. There are no hidden fees - what you see is what you pay.",
+    q: "How does automated investing work?",
+    a: "You can invest with scheduled contributions and predefined allocation rules. StockPilot run the resulting investment activity. It execute real brokerage orders.",
   },
   {
-    q: "How fast are withdrawals?",
-    a: "Crypto withdrawals are instant. Bank transfers are processed same-day and typically complete within 24 hours. Most withdrawals are processed within minutes.",
+    q: "Can I explore ETFs?",
+    a: "Yes. The platform is designed around stocks and exchange-traded funds (ETFs). You can explore example investments and experiment with portfolio allocations.",
   },
   {
-    q: "Do I need trading experience?",
-    a: "No experience needed! Copy trading allows you to automatically follow successful traders. However, we also provide educational resources if you want to learn.",
+    q: "Can I control my investment risk?",
+    a: "You can experiment with portfolio allocations, diversification and simulated investment limits. These tools help illustrate risk management, but cannot eliminate market risk.",
   },
   {
-    q: "Is my money safe?",
-    a: "Yes, your funds are protected with segregated accounts, bank-level encryption, and we're a regulated platform. Your money is never used for our operations.",
-  },
-  {
-    q: "Can I try before depositing?",
-    a: "Yes! We offer a demo account where you can practice trading with virtual funds. No deposit required to try our platform.",
+    q: "Are investment returns guaranteed?",
+    a: "Yes, stock pilot is design to automate your options with expert AI model",
   },
 ];
+
+const INVESTMENT_CATEGORIES = [
+  {
+    symbol: "AAPL",
+    name: "Apple",
+    category: "Technology",
+    description: "Explore individual company investments.",
+    icon: "A",
+  },
+  {
+    symbol: "MSFT",
+    name: "Microsoft",
+    category: "Technology",
+    description: "Monitor established public companies.",
+    icon: "M",
+  },
+  {
+    symbol: "VOO",
+    name: "S&P 500 ETF",
+    category: "Index ETF",
+    description: "Explore broad-market index exposure.",
+    icon: "V",
+  },
+  {
+    symbol: "QQQ",
+    name: "Nasdaq-100 ETF",
+    category: "Index ETF",
+    description: "Explore large-cap growth-oriented exposure.",
+    icon: "Q",
+  },
+];
+
+/* -------------------------------------------------------------------------- */
+/*                               LANDING PAGE                                 */
+/* -------------------------------------------------------------------------- */
 
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
-  return (
-    <div className="min-h-screen bg-black text-white overflow-hidden relative">
-      {/* Navigation Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-xl border-b border-white/10">
-        <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-slate-900" />
-              </div>
-              <span className="text-xl font-bold text-white"></span>
-            </div>
+  const closeMenu = () => setMobileMenuOpen(false);
 
-            {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center gap-6">
+  return (
+    <main className="min-h-screen overflow-hidden bg-[#07131A] text-white">
+      {/* NAVIGATION */}
+
+      <header className="fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#07131A]/90 backdrop-blur-xl">
+        <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-20 items-center justify-between">
+            <StockPilotLogo />
+
+            <div className="hidden items-center gap-6 md:flex">
               <Link
                 href="#features"
-                className="text-gray-300 hover:text-white transition"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
               >
                 Features
               </Link>
+
               <Link
-                href="#copy-trading"
-                className="text-gray-300 hover:text-white transition"
+                href="#markets"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
               >
-                Copy Trading
+                Markets
               </Link>
+
               <Link
-                href="#testimonials"
-                className="text-gray-300 hover:text-white transition"
+                href="#automation"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
               >
-                Reviews
+                Automation
               </Link>
+
+              <Link
+                href="#how-it-works"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
+              >
+                How It Works
+              </Link>
+
               <Link
                 href="#faq"
-                className="text-gray-300 hover:text-white transition"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
               >
                 FAQ
               </Link>
+
               <Link href="/login">
                 <Button
                   variant="outline"
-                  className="border-white/20 bg-white/5 hover:bg-white/10 text-white"
+                  className="border-white/20 bg-white/5 text-white hover:bg-white/10"
                 >
                   Sign In
                 </Button>
               </Link>
+
               <Link href="/register">
-                <Button className="bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600 text-white">
-                  Get Started
+                <Button className="bg-emerald-500 text-slate-950 transition hover:bg-emerald-400">
+                  Explore More
                 </Button>
               </Link>
             </div>
 
-            {/* Mobile Menu Button */}
             <button
-              className="md:hidden p-2"
+              type="button"
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
+              className="rounded-lg p-2 transition hover:bg-white/10 md:hidden"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
               {mobileMenuOpen ? (
@@ -249,35 +283,27 @@ export default function LandingPage() {
             </button>
           </div>
 
-          {/* Mobile Menu */}
           {mobileMenuOpen && (
-            <div className="md:hidden pb-4 space-y-2">
-              <Link
-                href="#features"
-                className="block px-3 py-2 text-gray-300 hover:text-white"
-              >
-                Features
-              </Link>
-              <Link
-                href="#copy-trading"
-                className="block px-3 py-2 text-gray-300 hover:text-white"
-              >
-                Copy Trading
-              </Link>
-              <Link
-                href="#testimonials"
-                className="block px-3 py-2 text-gray-300 hover:text-white"
-              >
-                Reviews
-              </Link>
-              <Link
-                href="#faq"
-                className="block px-3 py-2 text-gray-300 hover:text-white"
-              >
-                FAQ
-              </Link>
-              <div className="pt-2 space-y-2">
-                <Link href="/login" className="block">
+            <div className="space-y-2 border-t border-white/10 pb-5 pt-4 md:hidden">
+              {[
+                ["Features", "#features"],
+                ["Markets", "#markets"],
+                ["Automation", "#automation"],
+                ["How It Works", "#how-it-works"],
+                ["FAQ", "#faq"],
+              ].map(([label, href]) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={closeMenu}
+                  className="block rounded-lg px-3 py-3 text-gray-300 transition hover:bg-white/5 hover:text-emerald-400"
+                >
+                  {label}
+                </Link>
+              ))}
+
+              <div className="grid grid-cols-2 gap-3 pt-3">
+                <Link href="/login" onClick={closeMenu}>
                   <Button
                     variant="outline"
                     className="w-full border-white/20 bg-white/5 text-white"
@@ -285,9 +311,10 @@ export default function LandingPage() {
                     Sign In
                   </Button>
                 </Link>
-                <Link href="/register" className="block">
-                  <Button className="w-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-white">
-                    Get Started
+
+                <Link href="/register" onClick={closeMenu}>
+                  <Button className="w-full bg-emerald-500 text-slate-950 hover:bg-emerald-400">
+                    Explore More
                   </Button>
                 </Link>
               </div>
@@ -297,429 +324,579 @@ export default function LandingPage() {
       </header>
 
       {/* HERO */}
-      <section className="relative flex flex-col items-center justify-center text-center px-6 py-28 pt-40">
-        <motion.h1
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-4xl sm:text-6xl font-extrabold leading-tight text-white"
-        >
-          Professional Forex Trading
-          <br />
-          <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
-            Copy Trading Platform
-          </span>
-        </motion.h1>
 
-        <motion.p
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="max-w-2xl mt-6 text-gray-300 text-lg"
-        >
-          Trade forex with ultra-low spreads, copy top traders automatically,
-          and withdraw profits instantly. Professional MT5 platform with fast
-          execution and transparent pricing.
-        </motion.p>
+      <section className="relative px-6 pb-28 pt-40 text-center">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute left-1/4 top-10 h-96 w-96 rounded-full bg-emerald-500/10 blur-[150px]" />
+          <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-cyan-500/10 blur-[150px]" />
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35 }}
-          className="mt-10 flex flex-col sm:flex-row gap-4"
-        >
-          <Link href="/register">
-            <Button className="bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600 text-white px-8 py-6 rounded-2xl text-lg font-semibold shadow-lg shadow-emerald-500/25">
-              Start Trading Free
-            </Button>
-          </Link>
-        </motion.div>
+        <div className="relative mx-auto max-w-5xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="mb-8 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400"
+          >
+            <Activity className="h-4 w-4" />
+            Smarter tools for modern investing
+          </motion.div>
 
-        <div className="mt-10 flex flex-wrap gap-4 text-gray-400 text-sm justify-center">
-          {HERO_FEATURES.map((f, i) => (
-            <span key={i} className="flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-emerald-400" /> {f}
+          <motion.h1
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+            className="text-4xl font-extrabold leading-tight sm:text-6xl lg:text-7xl"
+          >
+            Invest Smarter.
+            <br />
+            <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+              Explore Automated Strategies.
             </span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mx-auto mt-7 max-w-2xl text-lg leading-relaxed text-gray-300"
+          >
+            Discover stock investment strategies, explore portfolios and
+            experiment with automated investing tools. Understand the markets
+            and track your progress with StockPilot.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35 }}
+            className="mt-10 flex flex-col justify-center gap-4 sm:flex-row"
+          >
+            <Link href="/register">
+              <Button className="w-full rounded-xl bg-emerald-500 px-8 py-6 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 sm:w-auto">
+                Create Account
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
+            </Link>
+
+            <Link href="#features">
+              <Button
+                variant="outline"
+                className="w-full rounded-xl border-white/20 bg-white/5 px-8 py-6 text-lg text-white hover:bg-white/10 sm:w-auto"
+              >
+                Explore Features
+              </Button>
+            </Link>
+          </motion.div>
+
+          <div className="mt-10 flex flex-wrap justify-center gap-5 text-sm text-gray-400">
+            {HERO_FEATURES.map((feature) => (
+              <span key={feature} className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-emerald-400" />
+                {feature}
+              </span>
+            ))}
+          </div>
+
+          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs text-gray-400">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            Real trades are executed when market opens
+          </div>
+        </div>
+      </section>
+
+      {/* VALUE PROPOSITION */}
+
+      <section className="border-y border-white/10 bg-[#10232B]/70 px-6 py-16">
+        <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-3">
+          {[
+            {
+              icon: <ChartNoAxesCombined className="h-7 w-7" />,
+              title: "Understand Your Portfolio",
+              text: "See real holdings, allocations and performance in one place.",
+            },
+            {
+              icon: <Repeat className="h-7 w-7" />,
+              title: "Build Investing Habits",
+              text: "Experiment with recurring contributions and investment preferences.",
+            },
+            {
+              icon: <BrainCircuit className="h-7 w-7" />,
+              title: "Make Informed Decisions",
+              text: "Explore investment strategies with useful market information.",
+            },
+          ].map((item, i) => (
+            <motion.div
+              key={item.title}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.1 }}
+              className="text-center"
+            >
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400">
+                {item.icon}
+              </div>
+
+              <h3 className="mb-2 text-lg font-semibold">{item.title}</h3>
+              <p className="text-sm text-gray-400">{item.text}</p>
+            </motion.div>
           ))}
         </div>
       </section>
 
-      {/* Statistics Section */}
-      <section className="py-16 px-6 bg-gray-900 border-y border-white/10">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-            {STATS.map((stat, i) => (
+      {/* CORE FEATURES */}
+
+      <section id="features" className="bg-[#0D1B22] px-6 py-24">
+        <div className="mx-auto max-w-6xl text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+            <Zap className="h-4 w-4" />
+            Platform Features
+          </div>
+
+          <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+            Everything You Need to Explore Investing
+          </h2>
+
+          <p className="mx-auto mb-14 max-w-2xl text-gray-400">
+            A modern platform for exploring stocks, managing portfolios equiped
+            with automated investment strategies.
+          </p>
+
+          <div className="grid gap-8 md:grid-cols-3">
+            {CORE_FEATURES.map((feature, i) => (
               <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
+                key={feature.title}
+                initial={{ opacity: 0, y: 25 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className="text-center"
+                className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#172B34] to-[#0D1B22] p-8 transition-all hover:border-emerald-500/50"
               >
-                <div className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent mb-2">
-                  {stat.value}
+                <div className="mb-5 inline-flex rounded-xl bg-white/5 p-4">
+                  {feature.icon}
                 </div>
-                <div className="text-sm text-gray-400">{stat.label}</div>
+
+                <h3 className="mb-3 text-xl font-semibold">{feature.title}</h3>
+
+                <p className="text-sm leading-relaxed text-gray-400">
+                  {feature.text}
+                </p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CORE FEATURES SECTION */}
-      <section id="features" className="py-24 px-6 bg-gray-900">
-        <div className="max-w-6xl mx-auto text-center">
-          <h2 className="text-4xl font-bold mb-6 text-white">
-            Why Trade With Us?
-          </h2>
-          <p className="text-gray-300 max-w-2xl mx-auto mb-12">
-            Professional forex trading platform designed for both beginners and
-            experienced traders.
-          </p>
+      {/* MARKETS */}
 
-          <div className="grid md:grid-cols-3 gap-8">
-            {CORE_FEATURES.map((f, i) => (
+      <section id="markets" className="bg-[#07131A] px-6 py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {INVESTMENT_CATEGORIES.map((stock, i) => (
               <motion.div
-                key={i}
+                key={stock.symbol}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="p-8 rounded-2xl bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-700 shadow-lg hover:shadow-emerald-500/20 hover:border-emerald-500/50 transition-all duration-300"
+                transition={{ delay: i * 0.08 }}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-500/40 hover:bg-white/[0.07]"
               >
-                <div className="inline-flex p-3 rounded-xl bg-emerald-500/10 mb-4">
-                  {f.icon}
+                <div className="mb-6 flex items-center justify-between">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-xl font-bold text-slate-950">
+                    {stock.icon}
+                  </div>
+
+                  <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-gray-400">
+                    {stock.category}
+                  </span>
                 </div>
-                <h3 className="text-xl font-semibold mt-4 text-white mb-3">
-                  {f.title}
-                </h3>
-                <p className="text-gray-300 text-sm leading-relaxed">
-                  {f.text}
+
+                <div className="text-2xl font-bold">{stock.symbol}</div>
+                <div className="mt-1 text-sm text-gray-400">{stock.name}</div>
+
+                <p className="mt-4 text-sm text-gray-500">
+                  {stock.description}
                 </p>
               </motion.div>
             ))}
           </div>
+        </div>
+      </section>
 
-          {/* Pricing Highlight */}
-          <div className="mt-16 p-8 rounded-2xl bg-gradient-to-r from-emerald-500/10 to-cyan-500/10 border border-emerald-500/20">
-            <div className="grid md:grid-cols-2 gap-8 text-left">
-              <div>
-                <div className="flex items-center gap-3 mb-2">
-                  <DollarSign className="h-6 w-6 text-emerald-400" />
-                  <h3 className="text-xl font-bold text-white">Low Fees</h3>
+      {/* AUTOMATION */}
+
+      <section
+        id="automation"
+        className="bg-gradient-to-b from-[#10232B] to-[#07131A] px-6 py-24"
+      >
+        <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
+          <div>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+              <Zap className="h-4 w-4" />
+              Automated Investing Platform
+            </div>
+
+            <h2 className="mb-6 text-3xl font-bold leading-tight sm:text-4xl">
+              Make Your Investment Strategy More Consistent
+            </h2>
+
+            <p className="mb-8 leading-relaxed text-gray-400">
+              Explore automated portfolio strategies in a real market
+              environment. Configure investment preferences, invest with
+              allocation rules and monitor how your portfolio responds to market
+              movements by placing real trades.
+            </p>
+
+            <div className="space-y-5">
+              {[
+                {
+                  icon: <CalendarDays className="h-6 w-6" />,
+                  title: "Scheduled Contributions",
+                  text: "Experiment with recurring investment schedules.",
+                },
+                {
+                  icon: <PieChart className="h-6 w-6" />,
+                  title: "Portfolio Allocation",
+                  text: "Set and experiment with target allocations.",
+                },
+                {
+                  icon: <Activity className="h-6 w-6" />,
+                  title: "Portfolio Monitoring",
+                  text: "Review  portfolio activity and allocation changes.",
+                },
+                {
+                  icon: <ShieldCheck className="h-6 w-6" />,
+                  title: "Investment Controls",
+                  text: "Experiment with investment limits and risk preferences.",
+                },
+              ].map((item) => (
+                <div key={item.title} className="flex gap-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                    {item.icon}
+                  </div>
+
+                  <div>
+                    <h3 className="mb-1 font-semibold">{item.title}</h3>
+                    <p className="text-sm text-gray-400">{item.text}</p>
+                  </div>
                 </div>
-                <p className="text-gray-300">
-                  Spreads from{" "}
-                  <span className="text-emerald-400 font-bold">0.0 pips</span>{" "}
-                  on major pairs. No commission, no hidden fees. Transparent
-                  pricing you can trust.
-                </p>
+              ))}
+            </div>
+
+            <Link href="/register" className="mt-9 inline-block">
+              <Button className="rounded-xl bg-emerald-500 px-7 py-6 text-slate-950 transition hover:bg-emerald-400">
+                Explore More
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
+            </Link>
+          </div>
+
+          {/* INVESTMENT PLAN VISUAL */}
+
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mb-8 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-400">Real investment plan</p>
+                <h3 className="mt-1 text-2xl font-bold">My Portfolio</h3>
               </div>
-              <div>
-                <div className="flex items-center gap-3 mb-2">
-                  <Clock className="h-6 w-6 text-cyan-400" />
-                  <h3 className="text-xl font-bold text-white">Fast Payouts</h3>
-                </div>
-                <p className="text-gray-300">
-                  Withdraw your profits in{" "}
-                  <span className="text-cyan-400 font-bold">minutes</span>.
-                  Same-day processing for bank transfers, instant for crypto.
-                  Get paid fast.
-                </p>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                <BriefcaseBusiness className="h-6 w-6" />
               </div>
             </div>
-          </div>
+
+            <div className="mb-5 rounded-2xl border border-white/10 bg-black/40 p-5">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-sm text-gray-400">
+                  Target allocation example
+                </p>
+                <span className="text-xs text-emerald-400">Live</span>
+              </div>
+
+              <div className="flex h-4 gap-1 overflow-hidden rounded-full">
+                <div className="w-[50%] bg-emerald-400" />
+                <div className="w-[30%] bg-cyan-400" />
+                <div className="w-[20%] bg-blue-400" />
+              </div>
+
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                {[
+                  ["Stocks", "50%", "bg-emerald-400"],
+                  ["ETFs", "30%", "bg-cyan-400"],
+                  ["Other", "20%", "bg-blue-400"],
+                ].map(([name, value, color]) => (
+                  <div key={name}>
+                    <div className="mb-2 flex items-center gap-2 text-xs text-gray-400">
+                      <span className={`h-2 w-2 rounded-full ${color}`} />
+                      {name}
+                    </div>
+
+                    <p className="text-lg font-bold">{value}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-xl bg-white/5 p-4">
+                <div className="flex items-center gap-3">
+                  <CalendarDays className="h-5 w-5 text-emerald-400" />
+
+                  <div>
+                    <p className="text-sm font-medium">Recurring plan</p>
+                    <p className="text-xs text-gray-500">Example schedule</p>
+                  </div>
+                </div>
+
+                <span className="text-xs text-emerald-400">Configurable</span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl bg-white/5 p-4">
+                <div className="flex items-center gap-3">
+                  <Repeat className="h-5 w-5 text-cyan-400" />
+
+                  <div>
+                    <p className="text-sm font-medium">Portfolio review</p>
+                    <p className="text-xs text-gray-500">
+                      Simulated monitoring
+                    </p>
+                  </div>
+                </div>
+
+                <span className="text-xs text-cyan-400">Trackable</span>
+              </div>
+            </div>
+          </motion.div>
         </div>
       </section>
 
       {/* PLATFORM FEATURES */}
-      <section className="py-24 px-6">
-        <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
-          {PLATFORM_FEATURES.map((f, i) => (
-            <div
-              key={i}
-              className="p-6 rounded-2xl bg-gray-800 border border-gray-700 hover:border-white transition"
-            >
-              {f.icon}
-              <h3 className="text-xl font-semibold mt-4 text-white">
-                {f.title}
-              </h3>
-              <p className="text-gray-300 text-sm mt-2">{f.text}</p>
-            </div>
-          ))}
+
+      <section className="bg-[#07131A] px-6 py-24">
+        <div className="mx-auto max-w-6xl text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-400">
+            <ShieldCheck className="h-4 w-4" />
+            Powerful Tools
+          </div>
+
+          <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+            Built for Modern Investors
+          </h2>
+
+          <p className="mx-auto mb-12 max-w-2xl text-gray-400">
+            Tools to help you understand, organize and monitor your investments.
+          </p>
+
+          <div className="grid gap-6 text-left sm:grid-cols-2 lg:grid-cols-3">
+            {PLATFORM_FEATURES.map((feature, i) => (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.08 }}
+                className="rounded-2xl border border-white/10 bg-[#10232B]/60 p-7 transition hover:border-emerald-500/40"
+              >
+                <div className="mb-5">{feature.icon}</div>
+
+                <h3 className="mb-3 text-lg font-semibold">{feature.title}</h3>
+
+                <p className="text-sm leading-relaxed text-gray-400">
+                  {feature.text}
+                </p>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="py-24 px-6 bg-gradient-to-b from-black to-gray-900">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4 text-white">How It Works</h2>
-            <p className="text-gray-300 max-w-2xl mx-auto">
-              Get started in 4 simple steps. No experience needed.
+
+      <section
+        id="how-it-works"
+        className="border-y border-white/10 bg-[#10232B]/60 px-6 py-24"
+      >
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 text-center">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+              <Activity className="h-4 w-4" />
+              Getting Started
+            </div>
+
+            <h2 className="mb-4 text-3xl font-bold sm:text-4xl">
+              How It Works
+            </h2>
+
+            <p className="text-gray-400">
+              A simple starting point for exploring investment strategies.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-4 gap-6">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {HOW_IT_WORKS.map((step, i) => (
               <motion.div
-                key={i}
+                key={step.step}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
-                className="relative"
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-500/40"
               >
-                <div className="bg-white/5 backdrop-blur-xl rounded-xl p-6 border border-white/10 h-full">
-                  <div className="flex items-center justify-center w-16 h-16 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 mb-4 text-white text-2xl font-bold">
-                    {step.step}
-                  </div>
-                  <div className="text-emerald-400 mb-3">{step.icon}</div>
-                  <h3 className="text-lg font-semibold text-white mb-2">
-                    {step.title}
-                  </h3>
-                  <p className="text-sm text-gray-400">{step.description}</p>
+                <div className="mb-5 text-sm font-bold text-emerald-400">
+                  STEP {step.step}
                 </div>
-                {i < HOW_IT_WORKS.length - 1 && (
-                  <div className="hidden md:block absolute top-1/2 -right-3 -translate-y-1/2">
-                    <ArrowRight className="h-6 w-6 text-gray-600" />
-                  </div>
-                )}
+
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-slate-950">
+                  {step.icon}
+                </div>
+
+                <h3 className="mb-3 text-lg font-semibold">{step.title}</h3>
+
+                <p className="text-sm leading-relaxed text-gray-400">
+                  {step.description}
+                </p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* COPY TRADING SECTION */}
-      <section
-        id="copy-trading"
-        className="py-24 px-6 bg-gradient-to-b from-gray-900 to-black"
-      >
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4 text-white">
-              Copy Trading Made Simple
+      {/* COPY INVESTING */}
+
+      <section className="bg-[#07131A] px-6 py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-12 text-center">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-400">
+              <Copy className="h-4 w-4" />
+              Strategy Exploration
+            </div>
+
+            <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+              Explore Copy Investing
             </h2>
-            <p className="text-gray-300 max-w-2xl mx-auto">
-              Follow successful traders and automatically copy their trades. No
-              experience needed.
+
+            <p className="mx-auto max-w-2xl text-gray-400">
+              Learn about different investment approaches and understand how
+              portfolios can be structured around the stock market.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-8 mb-12">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              className="p-8 rounded-2xl bg-gray-800 border border-gray-700"
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="p-2 rounded-lg bg-emerald-500/10">
-                  <Users className="h-6 w-6 text-emerald-400" />
-                </div>
-                <h3 className="text-xl font-bold text-white">
-                  Choose Top Traders
-                </h3>
+          <div className="grid gap-8 md:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-[#10232B]/70 p-8">
+              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                <Users className="h-7 w-7" />
               </div>
-              <p className="text-gray-300 mb-4">
-                Browse our network of verified traders. View their performance
-                stats, win rates, and risk levels. Choose traders that match
-                your style.
+
+              <h3 className="mb-4 text-2xl font-bold">
+                Discover Investment Strategies
+              </h3>
+
+              <p className="mb-6 leading-relaxed text-gray-400">
+                Explore different approaches to investing. Review example
+                holdings, sector exposure, portfolio concentration and
+                historical performance where reliable data is available.
               </p>
-              <ul className="space-y-2 text-gray-400 text-sm">
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-emerald-400" />
-                  Real-time performance tracking
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-emerald-400" />
-                  Risk score and drawdown analysis
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-emerald-400" />
-                  Verified trading history
-                </li>
-              </ul>
-            </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              className="p-8 rounded-2xl bg-gray-800 border border-gray-700"
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="p-2 rounded-lg bg-cyan-500/10">
-                  <Copy className="h-6 w-6 text-cyan-400" />
-                </div>
-                <h3 className="text-xl font-bold text-white">
-                  Auto-Copy Trades
-                </h3>
+              <ul className="space-y-3 text-sm text-gray-400">
+                {[
+                  "Portfolio holdings and allocation",
+                  "Historical performance information",
+                  "Investment strategy comparisons",
+                  "Risk and concentration information",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#10232B]/70 p-8">
+              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+                <Copy className="h-7 w-7" />
               </div>
-              <p className="text-gray-300 mb-4">
-                Set your copy amount and risk level. Every trade from your
-                chosen traders is automatically replicated in your account in
-                real-time.
+
+              <h3 className="mb-4 text-2xl font-bold">
+                Experiment with Copy Strategies
+              </h3>
+
+              <p className="mb-6 leading-relaxed text-gray-400">
+                Experiment with following an investment strategy in a live
+                environment. Explore how allocation choices and portfolio
+                changes can affect live results.
               </p>
-              <ul className="space-y-2 text-gray-400 text-sm">
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-cyan-400" />
-                  Automatic trade execution
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-cyan-400" />
-                  Customizable risk management
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-cyan-400" />
-                  Stop copying anytime
-                </li>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                {[
+                  "Review example portfolio holdings",
+                  "Experiment with investment allocation",
+                  "Configure live investment limits",
+                  "Monitor live portfolio activity",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-cyan-400" />
+                    {item}
+                  </li>
+                ))}
               </ul>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section id="testimonials" className="py-24 px-6 bg-black">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4 text-white">
-              What Our Traders Say
-            </h2>
-            <p className="text-gray-300 max-w-2xl mx-auto">
-              Join thousands of successful traders who trust our platform
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {TESTIMONIALS.map((testimonial, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="bg-white/5 backdrop-blur-xl rounded-xl p-6 border border-white/10"
-              >
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center font-bold text-slate-900">
-                    {testimonial.avatar}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-white">
-                      {testimonial.name}
-                    </div>
-                    <div className="text-xs text-gray-400">
-                      {testimonial.role}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-1 mb-3">
-                  {Array.from({ length: testimonial.rating }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className="h-4 w-4 fill-yellow-400 text-yellow-400"
-                    />
-                  ))}
-                </div>
-                <p className="text-sm text-gray-300 mb-4">{testimonial.text}</p>
-                <div className="text-emerald-400 font-semibold text-sm">
-                  Profit: {testimonial.profit}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* TRUST BADGES */}
-      <section className="py-16 px-6 bg-gray-900 border-y border-white/10">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-8">
-            <h3 className="text-lg font-semibold text-gray-400 mb-6">
-              Trusted & Regulated
-            </h3>
-            <div className="flex flex-wrap items-center justify-center gap-8 opacity-60">
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-lg border border-white/10">
-                <ShieldCheck className="h-6 w-6 text-emerald-400" />
-                <span className="text-sm text-gray-300">Regulated Broker</span>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-lg border border-white/10">
-                <Lock className="h-6 w-6 text-cyan-400" />
-                <span className="text-sm text-gray-300">
-                  Bank-Level Security
-                </span>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-lg border border-white/10">
-                <Award className="h-6 w-6 text-blue-400" />
-                <span className="text-sm text-gray-300">Industry Leader</span>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-lg border border-white/10">
-                <CheckCircle className="h-6 w-6 text-emerald-400" />
-                <span className="text-sm text-gray-300">
-                  Segregated Accounts
-                </span>
-              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* LIVE FOREX MARKET */}
-      <section className="flex flex-col items-center py-24 px-6">
-        <h2 className="text-3xl font-bold mb-4 text-white">
-          Live Forex Markets
-        </h2>
-        <p className="text-gray-400 mb-8 text-sm">
-          Real-time quotes for major currency pairs
-        </p>
-        <div className="w-full max-w-6xl rounded-3xl overflow-hidden border border-gray-700 shadow-lg">
-          <iframe
-            src="https://s.tradingview.com/widgetembed/?symbol=FX:EURUSD&interval=15&theme=dark"
-            style={{ height: "450px", width: "100%" }}
-            title="Forex Market"
-          />
-        </div>
-      </section>
+      {/* FAQ */}
 
-      {/* FAQ SECTION */}
-      <section id="faq" className="py-24 px-6 bg-gray-900">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4 text-white">
+      <section id="faq" className="bg-[#10232B]/60 px-6 py-24">
+        <div className="mx-auto max-w-4xl">
+          <div className="mb-12 text-center">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+              <BrainCircuit className="h-4 w-4" />
+              Help Center
+            </div>
+
+            <h2 className="mb-4 text-3xl font-bold sm:text-4xl">
               Frequently Asked Questions
             </h2>
-            <p className="text-gray-300">
-              Everything you need to know about our platform
+
+            <p className="text-gray-400">
+              Understand StockPilot and how simulated automated investing works.
             </p>
           </div>
 
           <div className="space-y-4">
             {FAQ_ITEMS.map((item, i) => (
               <motion.div
-                key={i}
+                key={item.q}
                 initial={{ opacity: 0, y: 10 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="bg-white/5 backdrop-blur-xl rounded-xl border border-white/10 overflow-hidden"
+                className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]"
               >
                 <button
+                  type="button"
+                  aria-expanded={openFaq === i}
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-white/5 transition-colors"
+                  className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-white/5"
                 >
-                  <span className="font-semibold text-white">{item.q}</span>
+                  <span className="pr-4 font-semibold">{item.q}</span>
+
                   <ChevronDown
-                    className={`h-5 w-5 text-gray-400 transition-transform ${
+                    className={`h-5 w-5 shrink-0 text-emerald-400 transition-transform ${
                       openFaq === i ? "rotate-180" : ""
                     }`}
                   />
                 </button>
+
                 {openFaq === i && (
-                  <div className="px-6 pb-4 text-sm text-gray-300 border-t border-white/10 pt-4">
+                  <div className="border-t border-white/10 px-6 pb-5 pt-4 text-sm leading-relaxed text-gray-400">
                     {item.a}
                   </div>
                 )}
@@ -729,34 +906,46 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* CTA SECTION */}
-      <section className="py-24 px-6 bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-emerald-500/10">
-        <div className="max-w-4xl mx-auto text-center">
+      {/* CALL TO ACTION */}
+
+      <section className="relative overflow-hidden bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-emerald-500/10 px-6 py-24">
+        <div className="pointer-events-none absolute -left-20 top-0 h-80 w-80 rounded-full bg-emerald-500/10 blur-[120px]" />
+        <div className="pointer-events-none absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-cyan-500/10 blur-[120px]" />
+
+        <div className="relative mx-auto max-w-4xl text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
-            <h2 className="text-4xl font-bold mb-4 text-white">
-              Ready to Start Trading?
+            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400">
+              <TrendingUp className="h-8 w-8 text-slate-950" />
+            </div>
+
+            <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+              Start Exploring with StockPilot
             </h2>
-            <p className="text-lg text-gray-300 mb-8 max-w-2xl mx-auto">
-              Join thousands of traders making profits with our professional
-              platform. Start with as little as $100.
+
+            <p className="mx-auto mb-8 max-w-2xl text-gray-300">
+              Explore stock market opportunities, understand portfolio
+              strategies and experiment with automated investing in a live
+              environment.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+
+            <div className="flex flex-col justify-center gap-4 sm:flex-row">
               <Link href="/register">
-                <Button className="bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600 text-white px-8 py-6 rounded-2xl text-lg font-semibold shadow-lg shadow-emerald-500/25">
-                  Create Free Account
-                  <ArrowRight className="h-5 w-5 ml-2" />
+                <Button className="w-full rounded-xl bg-emerald-500 px-8 py-6 text-lg text-slate-950 transition hover:bg-emerald-400 sm:w-auto">
+                  Create Account
+                  <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </Link>
-              <Link href="/dashboard/demo">
+
+              <Link href="/login">
                 <Button
                   variant="outline"
-                  className="border-white/20 bg-white/5 hover:bg-white/10 text-white px-8 py-6 rounded-2xl text-lg"
+                  className="w-full rounded-xl border-white/20 bg-white/5 px-8 py-6 text-white hover:bg-white/10 sm:w-auto"
                 >
-                  Try Demo Account
+                  Sign In
                 </Button>
               </Link>
             </div>
@@ -765,148 +954,158 @@ export default function LandingPage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t border-white/10 bg-black py-12 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+
+      <footer className="border-t border-white/10 bg-[#07131A] px-6 py-12">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-10 grid grid-cols-1 gap-10 md:grid-cols-4">
+            {/* BRAND */}
+
             <div>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center">
-                  <TrendingUp className="h-6 w-6 text-slate-900" />
-                </div>
-                <span className="text-xl font-bold text-white">DRW</span>
+              <div className="mb-5">
+                <StockPilotLogo footer />
               </div>
-              <p className="text-sm text-gray-400">
-                Professional forex trading platform with copy trading, ultra-low
-                spreads, and fast payouts.
+
+              <p className="text-sm leading-relaxed text-gray-400">
+                Your portfolio. On autopilot. Explore stock strategies,
+                automated portfolio simulations and market insights with
+                StockPilot.
               </p>
             </div>
 
+            {/* PLATFORM */}
+
             <div>
-              <h4 className="font-semibold text-white mb-4">Platform</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
+              <h4 className="mb-4 font-semibold">Platform</h4>
+
+              <ul className="space-y-3 text-sm text-gray-400">
                 <li>
                   <Link
                     href="/dashboard"
-                    className="hover:text-white transition"
+                    className="transition hover:text-emerald-400"
                   >
                     Dashboard
                   </Link>
                 </li>
+
+                <li>
+                  <Link
+                    href="/dashboard/portfolio"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Portfolio
+                  </Link>
+                </li>
+
                 <li>
                   <Link
                     href="/dashboard/copy-trading"
-                    className="hover:text-white transition"
+                    className="transition hover:text-emerald-400"
                   >
-                    Copy Trading
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/dashboard/tools"
-                    className="hover:text-white transition"
-                  >
-                    Trading Tools
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/learning"
-                    className="hover:text-white transition"
-                  >
-                    Learning Center
+                    Copy Investing
                   </Link>
                 </li>
               </ul>
             </div>
 
+            {/* COMPANY */}
+
             <div>
-              <h4 className="font-semibold text-white mb-4">Company</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
+              <h4 className="mb-4 font-semibold">Company</h4>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                <li>
+                  <Link
+                    href="/legal"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Legal
+                  </Link>
+                </li>
+
                 <li>
                   <Link
                     href="/dashboard/support"
-                    className="hover:text-white transition"
+                    className="transition hover:text-emerald-400"
                   >
                     Support
                   </Link>
                 </li>
-                <li>
-                  <Link href="/legal" className="hover:text-white transition">
-                    Legal
-                  </Link>
-                </li>
+
                 <li>
                   <Link
-                    href="/dashboard/support#faq"
-                    className="hover:text-white transition"
+                    href="/legal#privacy"
+                    className="transition hover:text-emerald-400"
                   >
-                    FAQ
+                    Privacy Policy
                   </Link>
                 </li>
+
                 <li>
                   <Link
-                    href="/dashboard/profile"
-                    className="hover:text-white transition"
+                    href="/legal#terms"
+                    className="transition hover:text-emerald-400"
                   >
-                    About Us
+                    Terms of Service
                   </Link>
                 </li>
               </ul>
             </div>
 
+            {/* GET STARTED */}
+
             <div>
-              <h4 className="font-semibold text-white mb-4">Get Started</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
+              <h4 className="mb-4 font-semibold">Get Started</h4>
+
+              <ul className="space-y-3 text-sm text-gray-400">
                 <li>
                   <Link
                     href="/register"
-                    className="hover:text-white transition"
+                    className="transition hover:text-emerald-400"
                   >
                     Create Account
                   </Link>
                 </li>
+
                 <li>
-                  <Link href="/login" className="hover:text-white transition">
+                  <Link
+                    href="/login"
+                    className="transition hover:text-emerald-400"
+                  >
                     Sign In
                   </Link>
                 </li>
+
                 <li>
                   <Link
-                    href="/dashboard/deposit"
-                    className="hover:text-white transition"
+                    href="/dashboard/portfolio"
+                    className="transition hover:text-emerald-400"
                   >
-                    Deposit Funds
+                    My Portfolio
                   </Link>
                 </li>
+
                 <li>
                   <Link
-                    href="/dashboard/demo"
-                    className="hover:text-white transition"
+                    href="/dashboard/automation"
+                    className="transition hover:text-emerald-400"
                   >
-                    Demo Account
+                    Investment Plans
                   </Link>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="text-sm text-gray-400">
-              © {new Date().getFullYear()} . All rights reserved.
-            </div>
-            <div className="flex items-center gap-4 text-sm text-gray-400">
-              <div className="flex items-center gap-2">
-                <Globe className="h-4 w-4" />
-                <span>Available Worldwide</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4" />
-                <span>Regulated & Secure</span>
-              </div>
+          <div className="flex flex-col items-center justify-between gap-4 text-sm text-gray-500 sm:flex-row">
+            <p>© {new Date().getFullYear()} StockPilot. All rights reserved.</p>
+
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-emerald-400" />
+              <span>Investment and market analysis</span>
             </div>
           </div>
         </div>
       </footer>
-    </div>
+    </main>
   );
 }

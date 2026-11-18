@@ -822,18 +822,19 @@ export default function DashboardPage() {
               <CreditCard className="h-4 w-4 mr-2" />
               Deposit
             </Link>
-
-            <Link
-              href="/dashboard/withdraw"
-              className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium
-               border border-white/20 bg-white/5 text-white backdrop-blur-sm
-               hover:bg-white/10 hover:border-white/30
-               active:scale-[0.98] transition-all duration-150
-               focus:outline-none focus:ring-2 focus:ring-white/30 focus:ring-offset-2 focus:ring-offset-transparent"
-            >
-              <Wallet2Icon className="h-4 w-4 mr-2" />
-              Withdraw
-            </Link>
+            {balance > 5000 && (
+              <Link
+                href="/dashboard/withdraw"
+                className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium
+  border border-white/20 bg-white/5 text-white backdrop-blur-sm
+  hover:bg-white/10 hover:border-white/30
+  active:scale-[0.98] transition-all duration-150
+  focus:outline-none focus:ring-2 focus:ring-white/30 focus:ring-offset-2 focus:ring-offset-transparent"
+              >
+                <Wallet2Icon className="h-4 w-4 mr-2" />
+                Withdraw
+              </Link>
+            )}
           </div>
         </div>
       </header>

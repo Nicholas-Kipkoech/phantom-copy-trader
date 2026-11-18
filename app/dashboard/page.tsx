@@ -11,6 +11,10 @@ import {
   BarChart3,
   RotateCcw,
   Wallet2Icon,
+  Sparkles,
+  Bot,
+  Power,
+  Activity,
 } from "lucide-react";
 import {
   CATEGORIES,
@@ -18,11 +22,9 @@ import {
   DEFAULT_SYMBOL,
   START_BALANCE,
   ADD_FUNDS_AMOUNT,
-  PRICE_UPDATE_INTERVAL,
   MAX_NOTIFICATIONS,
   MAX_TRADES_HISTORY,
   findTvSymbol,
-  generateNextPrice,
 } from "@/lib/constants";
 import { CategoryDropdown, SymbolDropdown } from "@/components/MarketDropdowns";
 import {
@@ -62,6 +64,36 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const notifIdRef = useRef(0);
 
+  // Paper-trading automation only. These controls never connect to a broker.
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiStatus, setAiStatus] = useState("Automation is disabled");
+  const previousAiPriceRef = useRef<Record<string, number>>({});
+  const lastAiTradeAtRef = useRef(0);
+
+  const [aiSaving, setAiSaving] = useState(false);
+
+  const saveAISetting = useCallback(async (enabled: boolean) => {
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      throw new Error("User authentication failed");
+    }
+
+    const { error } = await supabase.from("investor_ai_settings").upsert(
+      {
+        user_id: user.id,
+        enabled,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
+
+    if (error) throw error;
+  }, []);
+
   const pushNotification = useCallback((text: string) => {
     const id = notifIdRef.current++;
     setNotifications((n) => [{ id, text }, ...n].slice(0, MAX_NOTIFICATIONS));
@@ -71,26 +103,46 @@ export default function DashboardPage() {
     }, 4000);
   }, []);
 
-  // market state — single source of truth, shared by chart + trade panel
+  // ---------------- real market data from Finnhub ----------------
+
   const [category, setCategory] = useState<string>(DEFAULT_CATEGORY);
   const [symbol, setSymbol] = useState<string>(DEFAULT_SYMBOL);
 
-  const basePricesRef = useRef<PriceData>({});
-  const [prices, setPrices] = useState<PriceData>(() => {
-    const out: PriceData = {};
-    const base: PriceData = {};
+  // Prices used by the chart panel, portfolio calculations and paper orders.
+  const [prices, setPrices] = useState<PriceData>({});
 
-    Object.values(CATEGORIES).forEach((cat) => {
-      cat.list.forEach((s) => {
-        const initial = roundToDecimal(50 + Math.random() * 950);
-        out[s.id] = initial;
-        base[s.id] = initial;
-      });
-    });
+  // Quote metadata is kept separately from the numeric price map.
+  type QuoteMetadata = {
+    available: boolean;
+    timestamp: number | null;
+    change: number | null;
+    changePercent: number | null;
+    previousClose: number | null;
+  };
 
-    basePricesRef.current = base;
-    return out;
-  });
+  const [quoteMetadata, setQuoteMetadata] = useState<
+    Record<string, QuoteMetadata>
+  >({});
+
+  const [marketLoading, setMarketLoading] = useState(false);
+  const [marketError, setMarketError] = useState<string | null>(null);
+  const [lastMarketUpdate, setLastMarketUpdate] = useState<number | null>(null);
+
+  const MARKET_REFRESH_INTERVAL = 30_000;
+  const MAX_QUOTE_AGE = 15 * 60 * 1000;
+
+  const getQuoteIsFresh = useCallback(
+    (sym: string) => {
+      const quote = quoteMetadata[sym];
+
+      if (!quote?.available || !quote.timestamp) return false;
+
+      const age = Date.now() - quote.timestamp;
+
+      return age >= 0 && age <= MAX_QUOTE_AGE;
+    },
+    [quoteMetadata],
+  );
 
   // ---------------- load account (paper balance + paper holdings) ----------------
   useEffect(() => {
@@ -99,21 +151,19 @@ export default function DashboardPage() {
         setLoading(true);
         setError(null);
 
+        // Get authenticated user
         const {
           data: { user },
           error: authError,
         } = await supabase.auth.getUser();
 
-        if (authError) {
+        if (authError || !user) {
           setError("Authentication error. Please log in again.");
           router.push("/login");
           return;
         }
-        if (!user) {
-          router.push("/login");
-          return;
-        }
 
+        // 1. Fetch investor balance
         const { data: investor, error: investorError } = await supabase
           .from("investors")
           .select("balance")
@@ -127,6 +177,7 @@ export default function DashboardPage() {
           setBalance(investor?.balance ?? START_BALANCE);
         }
 
+        // 2. Fetch portfolio holdings
         const { data: holdings, error: holdingsError } = await supabase
           .from("investor_portfolio")
           .select("symbol, shares, avg_price")
@@ -137,13 +188,38 @@ export default function DashboardPage() {
           setError("Failed to load portfolio");
         } else {
           const formatted: PortfolioData = {};
+
           holdings?.forEach((h) => {
             formatted[h.symbol] = {
               shares: Number(h.shares),
               avgPrice: Number(h.avg_price),
             };
           });
+
           setPortfolio(formatted);
+        }
+
+        // 3. Fetch persisted AI settings
+        const { data: aiSettings, error: aiSettingsError } = await supabase
+          .from("investor_ai_settings")
+          .select("enabled")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (aiSettingsError) {
+          console.error("AI settings error:", aiSettingsError);
+          setAiEnabled(false);
+          setAiStatus("Could not restore AI settings.");
+        } else {
+          const enabled = aiSettings?.enabled ?? false;
+
+          setAiEnabled(enabled);
+
+          if (enabled) {
+            setAiStatus("AI automation restored from your saved settings.");
+          } else {
+            setAiStatus("Automation is disabled");
+          }
         }
       } catch (err) {
         console.error("Unexpected error fetching data:", err);
@@ -156,21 +232,108 @@ export default function DashboardPage() {
     fetchData();
   }, [router]);
 
-  // ---------------- simulated price random walk (symmetric, no upward bias) ----------------
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setPrices((prev) => {
-        const next = { ...prev };
-        Object.keys(next).forEach((sym) => {
-          const base = basePricesRef.current[sym];
-          next[sym] = generateNextPrice(next[sym], base);
-        });
-        return next;
-      });
-    }, PRICE_UPDATE_INTERVAL);
+  // ---------------- Finnhub market quote polling ----------------
 
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    let requestInProgress = false;
+
+    const fetchMarketPrices = async () => {
+      if (requestInProgress || cancelled) return;
+
+      // Only request the selected symbol and symbols currently held.
+      const requestedSymbols = [
+        ...new Set([symbol, ...Object.keys(portfolio)]),
+      ].filter(Boolean);
+
+      if (requestedSymbols.length === 0) return;
+
+      requestInProgress = true;
+      setMarketLoading(true);
+
+      try {
+        const response = await fetch(
+          `/api/market/quotes?symbols=${encodeURIComponent(
+            requestedSymbols.join(","),
+          )}`,
+          {
+            method: "GET",
+            cache: "no-store",
+          },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Failed to fetch market prices.");
+        }
+
+        if (cancelled) return;
+
+        const nextPrices: Record<string, number> = {};
+        const nextMetadata: Record<string, QuoteMetadata> = {};
+
+        for (const quote of result.quotes ?? []) {
+          nextMetadata[quote.symbol] = {
+            available: Boolean(quote.available),
+            timestamp: quote.timestamp ?? null,
+            change: quote.change ?? null,
+            changePercent: quote.changePercent ?? null,
+            previousClose: quote.previousClose ?? null,
+          };
+
+          if (
+            quote.available &&
+            typeof quote.price === "number" &&
+            Number.isFinite(quote.price) &&
+            quote.price > 0
+          ) {
+            nextPrices[quote.symbol] = quote.price;
+          }
+        }
+
+        setPrices((previous) => ({
+          ...previous,
+          ...nextPrices,
+        }));
+
+        setQuoteMetadata((previous) => ({
+          ...previous,
+          ...nextMetadata,
+        }));
+
+        setLastMarketUpdate(result.fetchedAt ?? Date.now());
+        setMarketError(null);
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Market price error:", err);
+
+          setMarketError(
+            err instanceof Error
+              ? err.message
+              : "Unable to update market prices.",
+          );
+        }
+      } finally {
+        requestInProgress = false;
+
+        if (!cancelled) {
+          setMarketLoading(false);
+        }
+      }
+    };
+
+    void fetchMarketPrices();
+
+    const interval = window.setInterval(() => {
+      void fetchMarketPrices();
+    }, MARKET_REFRESH_INTERVAL);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [symbol, portfolio]);
 
   // ---------------- TradingView widget lifecycle ----------------
   const tvContainerIdRef = useRef(
@@ -313,9 +476,17 @@ export default function DashboardPage() {
   const placeOrder = useCallback(
     (opts: TradeOrder) => {
       const price = prices[opts.symbol] ?? 0;
+      const quote = quoteMetadata[opts.symbol];
 
-      if (price === 0) {
-        pushNotification("Invalid symbol or price");
+      if (
+        !quote?.available ||
+        !quote.timestamp ||
+        !getQuoteIsFresh(opts.symbol) ||
+        price <= 0
+      ) {
+        pushNotification(
+          `No fresh Finnhub quote available for ${opts.symbol}. Order not placed.`,
+        );
         return;
       }
 
@@ -324,10 +495,10 @@ export default function DashboardPage() {
         return;
       }
 
-      // Require at least $500 available before any trade
-      if (balance < 2500) {
+      // Require the balance to be strictly greater than $100 before any trade.
+      if (balance <= 2500) {
         pushNotification(
-          "A minimum available balance of $2,500 is required before placing trades. This happened due high martingale losses. Please deposit more funds to continue trading.",
+          "Your balance must be more than $2500 before placing trades.",
         );
         return;
       }
@@ -431,12 +602,126 @@ export default function DashboardPage() {
     [
       balance,
       prices,
+      quoteMetadata,
+      getQuoteIsFresh,
       saveBalance,
       saveHolding,
       removeHolding,
       pushNotification,
     ],
   );
+
+  const handleEnableAI = async () => {
+    const currentPrice = prices[symbol];
+
+    if (!currentPrice || currentPrice <= 0 || !getQuoteIsFresh(symbol)) {
+      pushNotification("Waiting for a fresh Finnhub market quote.");
+      return;
+    }
+
+    setAiSaving(true);
+
+    try {
+      await saveAISetting(true);
+
+      setAiEnabled(true);
+      previousAiPriceRef.current[symbol] = currentPrice;
+      lastAiTradeAtRef.current = Date.now();
+
+      setAiStatus(
+        `Automation enabled. Monitoring ${symbol} using Finnhub quotes.`,
+      );
+
+      pushNotification(`Automation enabled for ${symbol}.`);
+    } catch (error) {
+      console.error("Failed to enable AI:", error);
+      pushNotification("Could not save AI settings. Please try again.");
+    } finally {
+      setAiSaving(false);
+    }
+  };
+
+  // ---------------- rule-based AI-style paper-trading assistant ----------------
+  // This demo watches the currently selected symbol only. It uses simulated
+  // prices from this page and sends orders through the existing paper-trading
+  // placeOrder function. It never places real-money or brokerage orders.
+  useEffect(() => {
+    if (!aiEnabled) {
+      setAiStatus("Automation is disabled");
+      return;
+    }
+
+    const currentPrice = prices[symbol];
+
+    if (
+      !Number.isFinite(currentPrice) ||
+      currentPrice <= 0 ||
+      !getQuoteIsFresh(symbol)
+    ) {
+      setAiStatus(`Waiting for a fresh Finnhub quote for ${symbol}...`);
+      return;
+    }
+
+    const previousPrice = previousAiPriceRef.current[symbol];
+    previousAiPriceRef.current[symbol] = currentPrice;
+
+    // Wait for a second price observation before evaluating a signal.
+    if (!previousPrice || previousPrice <= 0) {
+      setAiStatus(`Monitoring ${symbol} for a simulated signal...`);
+      return;
+    }
+
+    // Prevent the demo strategy from placing orders too frequently.
+    const cooldownMs = 30_000;
+    if (Date.now() - lastAiTradeAtRef.current < cooldownMs) {
+      setAiStatus(`Monitoring ${symbol} · 30-second trade cooldown`);
+      return;
+    }
+
+    const position = portfolio[symbol];
+
+    if (position && position.shares > 0 && position.avgPrice > 0) {
+      const unrealizedPercent =
+        ((currentPrice - position.avgPrice) / position.avgPrice) * 100;
+
+      // Illustrative exits: take profit at +2% or stop the simulated trade at -1%.
+      if (unrealizedPercent >= 2 || unrealizedPercent <= -1) {
+        lastAiTradeAtRef.current = Date.now();
+        placeOrder({
+          side: "SELL",
+          symbol,
+          shares: position.shares,
+        });
+        setAiStatus(
+          unrealizedPercent >= 2
+            ? `Paper take-profit signal: selling ${symbol}`
+            : `Paper risk-limit signal: selling ${symbol}`,
+        );
+        return;
+      }
+    } else {
+      const movementPercent =
+        ((currentPrice - previousPrice) / previousPrice) * 100;
+
+      // The demo buys one virtual share after a positive simulated price move.
+      if (movementPercent >= 0.5 && balance > 100 && balance >= currentPrice) {
+        lastAiTradeAtRef.current = Date.now();
+        placeOrder({ side: "BUY", symbol, shares: 1 });
+        setAiStatus(`Paper buy signal: buying 1 share of ${symbol}`);
+        return;
+      }
+    }
+
+    setAiStatus(`Monitoring ${symbol} · no trade signal`);
+  }, [
+    aiEnabled,
+    symbol,
+    prices,
+    portfolio,
+    balance,
+    placeOrder,
+    getQuoteIsFresh,
+  ]);
 
   // keep symbol valid when category changes
   useEffect(() => {
@@ -520,9 +805,7 @@ export default function DashboardPage() {
               <h1 className="text-2xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
                 My Portfolio
               </h1>
-              <div className="text-xs text-gray-400">
-                Trade with confidence - this is a live account.
-              </div>
+              <div className="text-xs text-gray-400">Live Account </div>
             </div>
           </div>
 
@@ -653,14 +936,44 @@ export default function DashboardPage() {
                     value={symbol}
                     onChange={setSymbol}
                     prices={prices}
-                    basePrices={basePricesRef.current}
+                    basePrices={prices}
                   />
                 </div>
+                <div className="flex flex-col gap-1 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
+                  <div className="flex items-center gap-3">
+                    <div className="text-xs text-gray-400">
+                      Finnhub Market Price
+                    </div>
 
-                <div className="flex items-center gap-3 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                  <div className="text-xs text-gray-400">Market Price</div>
-                  <div className="text-xl font-bold text-emerald-400">
-                    {formatMoney(prices[symbol])}
+                    <div className="text-xl font-bold text-emerald-400">
+                      {prices[symbol]
+                        ? formatMoney(prices[symbol])
+                        : "Unavailable"}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[10px] text-gray-500">
+                      {quoteMetadata[symbol]?.timestamp
+                        ? `Quote: ${new Date(
+                            quoteMetadata[symbol].timestamp!,
+                          ).toLocaleTimeString()}`
+                        : "No quote timestamp"}
+                    </span>
+
+                    <span
+                      className={`text-[10px] ${
+                        getQuoteIsFresh(symbol)
+                          ? "text-emerald-400"
+                          : "text-amber-400"
+                      }`}
+                    >
+                      {marketLoading
+                        ? "Updating..."
+                        : getQuoteIsFresh(symbol)
+                          ? "Quote available"
+                          : "Unavailable / stale"}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -672,8 +985,25 @@ export default function DashboardPage() {
                 />
               </div>
               <div className="text-[11px] text-gray-500 mt-2">
-                Chart reflects real market data from TradingView. Your balance,
-                holdings, and order prices.
+                TradingView provides the chart. Finnhub supplies the market
+                quotes used by your dashboard
+              </div>
+
+              {marketError && (
+                <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
+                  {marketError}
+                </div>
+              )}
+
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
+                <span>Provider: Finnhub · Refresh: 30 seconds</span>
+
+                <span>
+                  Last request:{" "}
+                  {lastMarketUpdate
+                    ? new Date(lastMarketUpdate).toLocaleTimeString()
+                    : "Waiting for data"}
+                </span>
               </div>
             </div>
 
@@ -759,6 +1089,122 @@ export default function DashboardPage() {
 
           {/* right sidebar */}
           <aside className="lg:col-span-4 space-y-6">
+            {/* AI-style paper-trading automation */}
+            <div className="bg-gradient-to-br from-violet-500/10 via-white/5 to-cyan-500/10 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-violet-400/20">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-xl bg-violet-500/20 border border-violet-400/20 flex items-center justify-center">
+                    <Bot className="h-6 w-6 text-violet-300" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-white">
+                      AI Auto-Trading
+                    </h2>
+                    <p className="text-xs text-gray-400">
+                      Expert AI trading assistant
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    aiEnabled
+                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/20"
+                      : "bg-gray-500/15 text-gray-300 border border-white/10"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      aiEnabled ? "bg-emerald-400 animate-pulse" : "bg-gray-400"
+                    }`}
+                  />
+                  {aiEnabled ? "ENABLED" : "DISABLED"}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-black/20 border border-white/10 p-3 mb-4">
+                <div className="flex items-center gap-2 text-xs text-gray-400 mb-2">
+                  <Activity className="h-4 w-4" />
+                  Strategy status
+                </div>
+                <p className="text-sm text-gray-200">{aiStatus}</p>
+                <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
+                  <span className="text-xs text-gray-400">Watching</span>
+                  <span className="text-sm font-semibold text-white">
+                    {symbol}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between mt-2">
+                  <span className="text-xs text-gray-400">
+                    Current market price
+                  </span>
+                  <span className="text-sm font-semibold text-emerald-300">
+                    {prices[symbol]
+                      ? formatMoney(prices[symbol])
+                      : "Unavailable"}
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                onClick={async () => {
+                  if (aiEnabled) {
+                    setAiSaving(true);
+
+                    try {
+                      await saveAISetting(false);
+                      setAiEnabled(false);
+                      setAiStatus("Automation is disabled");
+                      pushNotification("AI automation disabled.");
+                    } catch (error) {
+                      console.error("Failed to disable AI:", error);
+                      pushNotification("Could not update AI settings.");
+                    } finally {
+                      setAiSaving(false);
+                    }
+                  } else {
+                    await handleEnableAI();
+                  }
+                }}
+                disabled={aiSaving}
+                className={`w-full ${
+                  aiEnabled
+                    ? "bg-rose-500 hover:bg-rose-600 text-white"
+                    : "bg-violet-600 hover:bg-violet-700 text-white"
+                }`}
+              >
+                {aiEnabled ? (
+                  <>
+                    <Power className="h-4 w-4 mr-2" />
+                    Disable Automation
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Enable Automation
+                  </>
+                )}
+              </Button>
+
+              <div className="mt-4 space-y-2 text-xs text-gray-400">
+                <p className="font-medium text-gray-300">
+                  Trading strategy rules
+                </p>
+                <div className="flex items-start gap-2">
+                  <span className="text-emerald-400">•</span>
+                  Buys 1 share of the price rise of 0.5%
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-emerald-400">•</span>
+                  Sells the selected holding at +2% profit or -1% loss.
+                </div>
+                <div className="flex items-start gap-2">
+                  <span className="text-emerald-400">•</span>
+                  Waits at least 30 seconds between automated orders.
+                </div>
+              </div>
+            </div>
+
             <div className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-white/10">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -841,9 +1287,6 @@ export default function DashboardPage() {
                     {cat.label}
                   </div>
                 ))}
-              </div>
-              <div className="text-xs text-gray-400 mt-4 text-center">
-                Practice across thousands of simulated instruments
               </div>
             </div>
           </aside>

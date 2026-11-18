@@ -1,1356 +1,1111 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import { useState } from "react";
+import Image from "next/image";
+import { motion } from "framer-motion";
 import {
   TrendingUp,
-  CreditCard,
+  LineChart,
+  Lock,
+  ShieldCheck,
+  Users,
+  Zap,
+  CheckCircle,
+  Globe,
+  Copy,
   BarChart3,
-  RotateCcw,
-  Wallet2Icon,
-  Sparkles,
-  Bot,
-  Power,
+  Target,
+  ArrowRight,
+  Menu,
+  X,
+  ChevronDown,
+  PieChart,
+  Repeat,
+  BrainCircuit,
+  BriefcaseBusiness,
+  CalendarDays,
   Activity,
+  ChartNoAxesCombined,
 } from "lucide-react";
-import {
-  CATEGORIES,
-  DEFAULT_CATEGORY,
-  DEFAULT_SYMBOL,
-  START_BALANCE,
-  ADD_FUNDS_AMOUNT,
-  MAX_NOTIFICATIONS,
-  MAX_TRADES_HISTORY,
-  findTvSymbol,
-} from "@/lib/constants";
-import { CategoryDropdown, SymbolDropdown } from "@/components/MarketDropdowns";
-import {
-  formatMoney,
-  roundToDecimal,
-  calculatePortfolioValue,
-  calculatePnL,
-} from "@/lib/utils";
-import type { Trade, PriceData, PortfolioData, TradeOrder } from "@/lib/types";
+
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
-/**
- * StockAI Dashboard — Paper trading simulator
- *
- * IMPORTANT: This is a simulated trading experience. No real money, real
- * brokerage, or real order execution is involved anywhere in this file.
- * "Balance" is virtual, "Deposit"/"Withdraw" only affect the virtual
- * balance in Supabase, and prices are a simulated random walk seeded from
- * a starting value — NOT a live feed, even though the TradingView chart
- * shown alongside it is real market data. Keep that distinction visible
- * to users (see the banner in the header) so nobody mistakes this for a
- * real account.
- *
- * - TradingView widget script is the official embed. Ensure CSP allows
- *   s3.tradingview.com if deploying.
- */
-
-export default function DashboardPage() {
-  const router = useRouter();
-  const [balance, setBalance] = useState<number>(START_BALANCE);
-  const [portfolio, setPortfolio] = useState<PortfolioData>({});
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [notifications, setNotifications] = useState<
-    { id: number; text: string }[]
-  >([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const notifIdRef = useRef(0);
-
-  // Paper-trading automation only. These controls never connect to a broker.
-  const [aiEnabled, setAiEnabled] = useState(false);
-  const [aiStatus, setAiStatus] = useState("Automation is disabled");
-  const previousAiPriceRef = useRef<Record<string, number>>({});
-  const lastAiTradeAtRef = useRef(0);
-
-  const [aiSaving, setAiSaving] = useState(false);
-
-  const saveAISetting = useCallback(async (enabled: boolean) => {
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      throw new Error("User authentication failed");
-    }
-
-    const { error } = await supabase.from("investor_ai_settings").upsert(
-      {
-        user_id: user.id,
-        enabled,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id" },
-    );
-
-    if (error) throw error;
-  }, []);
-
-  const pushNotification = useCallback((text: string) => {
-    const id = notifIdRef.current++;
-    setNotifications((n) => [{ id, text }, ...n].slice(0, MAX_NOTIFICATIONS));
-    // auto-dismiss so the stack doesn't grow forever
-    window.setTimeout(() => {
-      setNotifications((n) => n.filter((item) => item.id !== id));
-    }, 4000);
-  }, []);
-
-  // ---------------- real market data from Finnhub ----------------
-
-  const [category, setCategory] = useState<string>(DEFAULT_CATEGORY);
-  const [symbol, setSymbol] = useState<string>(DEFAULT_SYMBOL);
-
-  // Prices used by the chart panel, portfolio calculations and paper orders.
-  const [prices, setPrices] = useState<PriceData>({});
-
-  // Quote metadata is kept separately from the numeric price map.
-  type QuoteMetadata = {
-    available: boolean;
-    timestamp: number | null;
-    change: number | null;
-    changePercent: number | null;
-    previousClose: number | null;
-  };
-
-  const [quoteMetadata, setQuoteMetadata] = useState<
-    Record<string, QuoteMetadata>
-  >({});
-
-  const [marketLoading, setMarketLoading] = useState(false);
-  const [marketError, setMarketError] = useState<string | null>(null);
-  const [lastMarketUpdate, setLastMarketUpdate] = useState<number | null>(null);
-
-  const MARKET_REFRESH_INTERVAL = 30_000;
-  const MAX_QUOTE_AGE = 15 * 60 * 1000;
-
-  const getQuoteIsFresh = useCallback(
-    (sym: string) => {
-      const quote = quoteMetadata[sym];
-
-      if (!quote?.available || !quote.timestamp) return false;
-
-      const age = Date.now() - quote.timestamp;
-
-      return age >= 0 && age <= MAX_QUOTE_AGE;
-    },
-    [quoteMetadata],
-  );
-
-  // ---------------- load account (paper balance + paper holdings) ----------------
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Get authenticated user
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-
-        if (authError || !user) {
-          setError("Authentication error. Please log in again.");
-          router.push("/login");
-          return;
-        }
-
-        // 1. Fetch investor balance
-        const { data: investor, error: investorError } = await supabase
-          .from("investors")
-          .select("balance")
-          .eq("user_id", user.id)
-          .single();
-
-        if (investorError && investorError.code !== "PGRST116") {
-          console.error("Error fetching investor:", investorError);
-          setError("Failed to load account data");
-        } else {
-          setBalance(investor?.balance ?? START_BALANCE);
-        }
-
-        // 2. Fetch portfolio holdings
-        const { data: holdings, error: holdingsError } = await supabase
-          .from("investor_portfolio")
-          .select("symbol, shares, avg_price")
-          .eq("user_id", user.id);
-
-        if (holdingsError) {
-          console.error("Error fetching portfolio:", holdingsError);
-          setError("Failed to load portfolio");
-        } else {
-          const formatted: PortfolioData = {};
-
-          holdings?.forEach((h) => {
-            formatted[h.symbol] = {
-              shares: Number(h.shares),
-              avgPrice: Number(h.avg_price),
-            };
-          });
-
-          setPortfolio(formatted);
-        }
-
-        // 3. Fetch persisted AI settings
-        const { data: aiSettings, error: aiSettingsError } = await supabase
-          .from("investor_ai_settings")
-          .select("enabled")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (aiSettingsError) {
-          console.error("AI settings error:", aiSettingsError);
-          setAiEnabled(false);
-          setAiStatus("Could not restore AI settings.");
-        } else {
-          const enabled = aiSettings?.enabled ?? false;
-
-          setAiEnabled(enabled);
-
-          if (enabled) {
-            setAiStatus("AI automation restored from your saved settings.");
-          } else {
-            setAiStatus("Automation is disabled");
-          }
-        }
-      } catch (err) {
-        console.error("Unexpected error fetching data:", err);
-        setError("An unexpected error occurred");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [router]);
-
-  // ---------------- Finnhub market quote polling ----------------
-
-  useEffect(() => {
-    let cancelled = false;
-    let requestInProgress = false;
-
-    const fetchMarketPrices = async () => {
-      if (requestInProgress || cancelled) return;
-
-      // Only request the selected symbol and symbols currently held.
-      const requestedSymbols = [
-        ...new Set([symbol, ...Object.keys(portfolio)]),
-      ].filter(Boolean);
-
-      if (requestedSymbols.length === 0) return;
-
-      requestInProgress = true;
-      setMarketLoading(true);
-
-      try {
-        const response = await fetch(
-          `/api/market/quotes?symbols=${encodeURIComponent(
-            requestedSymbols.join(","),
-          )}`,
-          {
-            method: "GET",
-            cache: "no-store",
-          },
-        );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || "Failed to fetch market prices.");
-        }
-
-        if (cancelled) return;
-
-        const nextPrices: Record<string, number> = {};
-        const nextMetadata: Record<string, QuoteMetadata> = {};
-
-        for (const quote of result.quotes ?? []) {
-          nextMetadata[quote.symbol] = {
-            available: Boolean(quote.available),
-            timestamp: quote.timestamp ?? null,
-            change: quote.change ?? null,
-            changePercent: quote.changePercent ?? null,
-            previousClose: quote.previousClose ?? null,
-          };
-
-          if (
-            quote.available &&
-            typeof quote.price === "number" &&
-            Number.isFinite(quote.price) &&
-            quote.price > 0
-          ) {
-            nextPrices[quote.symbol] = quote.price;
-          }
-        }
-
-        setPrices((previous) => ({
-          ...previous,
-          ...nextPrices,
-        }));
-
-        setQuoteMetadata((previous) => ({
-          ...previous,
-          ...nextMetadata,
-        }));
-
-        setLastMarketUpdate(result.fetchedAt ?? Date.now());
-        setMarketError(null);
-      } catch (err) {
-        if (!cancelled) {
-          console.error("Market price error:", err);
-
-          setMarketError(
-            err instanceof Error
-              ? err.message
-              : "Unable to update market prices.",
-          );
-        }
-      } finally {
-        requestInProgress = false;
-
-        if (!cancelled) {
-          setMarketLoading(false);
-        }
-      }
-    };
-
-    void fetchMarketPrices();
-
-    const interval = window.setInterval(() => {
-      void fetchMarketPrices();
-    }, MARKET_REFRESH_INTERVAL);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [symbol, portfolio]);
-
-  // ---------------- TradingView widget lifecycle ----------------
-  const tvContainerIdRef = useRef(
-    `tv-widget-${Math.random().toString(36).slice(2, 9)}`,
-  );
-  const tvWidgetRef = useRef<any>(null);
-  const tvScriptLoadedRef = useRef(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    function createWidget() {
-      if (cancelled) return;
-      const TradingView = (window as any).TradingView;
-      const container = document.getElementById(tvContainerIdRef.current);
-      if (!TradingView || !container) return;
-
-      container.innerHTML = "";
-      try {
-        tvWidgetRef.current = new TradingView.widget({
-          container_id: tvContainerIdRef.current,
-          autosize: true,
-          symbol: findTvSymbol(symbol),
-          interval: "D",
-          timezone: "Etc/UTC",
-          theme: "dark",
-          style: "1",
-          locale: "en",
-          toolbar_bg: "#1b2430",
-          enable_publishing: false,
-          allow_symbol_change: false, // keep chart in sync with app-level symbol
-          hide_side_toolbar: false,
-        });
-      } catch (err) {
-        console.error("TradingView widget error:", err);
-        setError("Failed to initialize trading chart");
-      }
-    }
-
-    if ((window as any).TradingView) {
-      createWidget();
-    } else if (!tvScriptLoadedRef.current) {
-      tvScriptLoadedRef.current = true;
-      const script = document.createElement("script");
-      script.src = "https://s3.tradingview.com/tv.js";
-      script.async = true;
-      script.onload = createWidget;
-      script.onerror = () => {
-        console.error("Failed to load TradingView script");
-        setError("Failed to load trading chart");
-      };
-      document.body.appendChild(script);
-    } else {
-      // script tag exists but window.TradingView isn't ready yet
-      const check = window.setInterval(() => {
-        if ((window as any).TradingView) {
-          clearInterval(check);
-          createWidget();
-        }
-      }, 100);
-      return () => clearInterval(check);
-    }
-
-    return () => {
-      cancelled = true;
-      const container = document.getElementById(tvContainerIdRef.current);
-      if (container) container.innerHTML = "";
-      tvWidgetRef.current = null;
-    };
-  }, [symbol]);
-
-  // ---------------- persistence helpers (paper balance / paper holdings only) ----------------
-  const saveBalance = useCallback(
-    async (newBalance: number) => {
-      try {
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-        if (authError || !user) return;
-
-        const { error } = await supabase
-          .from("investors")
-          .update({ balance: newBalance })
-          .eq("user_id", user.id);
-
-        if (error) {
-          console.error("Error saving balance:", error);
-          pushNotification("Couldn't save your balance — try again");
-        }
-      } catch (err) {
-        console.error("Unexpected error saving balance:", err);
-      }
-    },
-    [pushNotification],
-  );
-
-  const saveHolding = useCallback(
-    async (sym: string, shares: number, avgPrice: number) => {
-      try {
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
-        if (authError || !user) return;
-
-        const { error } = await supabase
-          .from("investor_portfolio")
-          .upsert(
-            { user_id: user.id, symbol: sym, shares, avg_price: avgPrice },
-            { onConflict: "user_id,symbol" },
-          );
-        if (error) console.error("Error saving holding:", error);
-      } catch (err) {
-        console.error("Unexpected error saving holding:", err);
-      }
-    },
-    [],
-  );
-
-  const removeHolding = useCallback(async (sym: string) => {
-    try {
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-      if (authError || !user) return;
-
-      const { error } = await supabase
-        .from("investor_portfolio")
-        .delete()
-        .match({ user_id: user.id, symbol: sym });
-      if (error) console.error("Error removing holding:", error);
-    } catch (err) {
-      console.error("Unexpected error removing holding:", err);
-    }
-  }, []);
-
-  // ---------------- simulated order placement ----------------
-  const placeOrder = useCallback(
-    (opts: TradeOrder) => {
-      const price = prices[opts.symbol] ?? 0;
-      const quote = quoteMetadata[opts.symbol];
-
-      if (
-        !quote?.available ||
-        !quote.timestamp ||
-        !getQuoteIsFresh(opts.symbol) ||
-        price <= 0
-      ) {
-        pushNotification(
-          `No fresh Finnhub quote available for ${opts.symbol}. Order not placed.`,
-        );
-        return;
-      }
-
-      if (opts.shares <= 0 || !Number.isInteger(opts.shares)) {
-        pushNotification("Shares must be a positive whole number");
-        return;
-      }
-
-      // Require the balance to be strictly greater than $100 before any trade.
-      if (balance <= 2500) {
-        pushNotification(
-          "Your balance must be more than $2500 before placing trades.",
-        );
-        return;
-      }
-
-      const cost = roundToDecimal(price * opts.shares);
-
-      if (opts.side === "BUY") {
-        setBalance((prevBalance) => {
-          if (prevBalance < cost) {
-            pushNotification(
-              `Insufficient funds. Need ${formatMoney(cost)}, available ${formatMoney(prevBalance)}`,
-            );
-            return prevBalance;
-          }
-
-          const newBalance = roundToDecimal(prevBalance - cost);
-
-          setPortfolio((prevPortfolio) => {
-            const prev = prevPortfolio[opts.symbol];
-
-            let shares = opts.shares;
-            let avgPrice = price;
-
-            if (prev) {
-              shares = prev.shares + opts.shares;
-              avgPrice = roundToDecimal(
-                (prev.avgPrice * prev.shares + price * opts.shares) / shares,
-              );
-            }
-
-            saveHolding(opts.symbol, shares, avgPrice);
-
-            return {
-              ...prevPortfolio,
-              [opts.symbol]: {
-                shares,
-                avgPrice,
-              },
-            };
-          });
-
-          saveBalance(newBalance);
-
-          pushNotification(
-            `Bought ${opts.shares} ${opts.symbol} @ ${formatMoney(price)} — ${formatMoney(cost)}`,
-          );
-
-          return newBalance;
-        });
-      } else {
-        setPortfolio((prevPortfolio) => {
-          const prev = prevPortfolio[opts.symbol];
-
-          if (!prev || prev.shares < opts.shares) {
-            pushNotification("Not enough shares to sell");
-            return prevPortfolio;
-          }
-
-          setBalance((prevBalance) => {
-            const newBalance = roundToDecimal(prevBalance + cost);
-            saveBalance(newBalance);
-            return newBalance;
-          });
-
-          const remaining = prev.shares - opts.shares;
-
-          pushNotification(
-            `Sold ${opts.shares} ${opts.symbol} @ ${formatMoney(price)} — ${formatMoney(cost)}`,
-          );
-
-          if (remaining === 0) {
-            removeHolding(opts.symbol);
-            const { [opts.symbol]: _, ...rest } = prevPortfolio;
-            return rest;
-          }
-
-          saveHolding(opts.symbol, remaining, prev.avgPrice);
-
-          return {
-            ...prevPortfolio,
-            [opts.symbol]: {
-              shares: remaining,
-              avgPrice: prev.avgPrice,
-            },
-          };
-        });
-      }
-
-      const trade: Trade = {
-        id: `T${Math.floor(Math.random() * 900000 + 100000)}`,
-        symbol: opts.symbol,
-        side: opts.side,
-        shares: opts.shares,
-        price,
-        cost,
-        time: new Date().toLocaleTimeString(),
-      };
-
-      setTrades((t) => [trade, ...t].slice(0, MAX_TRADES_HISTORY));
-    },
-    [
-      balance,
-      prices,
-      quoteMetadata,
-      getQuoteIsFresh,
-      saveBalance,
-      saveHolding,
-      removeHolding,
-      pushNotification,
-    ],
-  );
-
-  const handleEnableAI = async () => {
-    const currentPrice = prices[symbol];
-
-    if (!currentPrice || currentPrice <= 0 || !getQuoteIsFresh(symbol)) {
-      pushNotification("Waiting for a fresh Finnhub market quote.");
-      return;
-    }
-
-    setAiSaving(true);
-
-    try {
-      await saveAISetting(true);
-
-      setAiEnabled(true);
-      previousAiPriceRef.current[symbol] = currentPrice;
-      lastAiTradeAtRef.current = Date.now();
-
-      setAiStatus(
-        `Automation enabled. Monitoring ${symbol} using Finnhub quotes.`,
-      );
-
-      pushNotification(`Automation enabled for ${symbol}.`);
-    } catch (error) {
-      console.error("Failed to enable AI:", error);
-      pushNotification("Could not save AI settings. Please try again.");
-    } finally {
-      setAiSaving(false);
-    }
-  };
-
-  // ---------------- rule-based AI-style paper-trading assistant ----------------
-  // This demo watches the currently selected symbol only. It uses simulated
-  // prices from this page and sends orders through the existing paper-trading
-  // placeOrder function. It never places real-money or brokerage orders.
-  useEffect(() => {
-    if (!aiEnabled) {
-      setAiStatus("Automation is disabled");
-      return;
-    }
-
-    const currentPrice = prices[symbol];
-
-    if (
-      !Number.isFinite(currentPrice) ||
-      currentPrice <= 0 ||
-      !getQuoteIsFresh(symbol)
-    ) {
-      setAiStatus(`Waiting for a fresh Finnhub quote for ${symbol}...`);
-      return;
-    }
-
-    const previousPrice = previousAiPriceRef.current[symbol];
-    previousAiPriceRef.current[symbol] = currentPrice;
-
-    // Wait for a second price observation before evaluating a signal.
-    if (!previousPrice || previousPrice <= 0) {
-      setAiStatus(`Monitoring ${symbol} for a simulated signal...`);
-      return;
-    }
-
-    // Prevent the demo strategy from placing orders too frequently.
-    const cooldownMs = 30_000;
-    if (Date.now() - lastAiTradeAtRef.current < cooldownMs) {
-      setAiStatus(`Monitoring ${symbol} · 30-second trade cooldown`);
-      return;
-    }
-
-    const position = portfolio[symbol];
-
-    if (position && position.shares > 0 && position.avgPrice > 0) {
-      const unrealizedPercent =
-        ((currentPrice - position.avgPrice) / position.avgPrice) * 100;
-
-      // Illustrative exits: take profit at +2% or stop the simulated trade at -1%.
-      if (unrealizedPercent >= 2 || unrealizedPercent <= -1) {
-        lastAiTradeAtRef.current = Date.now();
-        placeOrder({
-          side: "SELL",
-          symbol,
-          shares: position.shares,
-        });
-        setAiStatus(
-          unrealizedPercent >= 2
-            ? `Paper take-profit signal: selling ${symbol}`
-            : `Paper risk-limit signal: selling ${symbol}`,
-        );
-        return;
-      }
-    } else {
-      const movementPercent =
-        ((currentPrice - previousPrice) / previousPrice) * 100;
-
-      // The demo buys one virtual share after a positive simulated price move.
-      if (movementPercent >= 0.5 && balance > 100 && balance >= currentPrice) {
-        lastAiTradeAtRef.current = Date.now();
-        placeOrder({ side: "BUY", symbol, shares: 1 });
-        setAiStatus(`Paper buy signal: buying 1 share of ${symbol}`);
-        return;
-      }
-    }
-
-    setAiStatus(`Monitoring ${symbol} · no trade signal`);
-  }, [
-    aiEnabled,
-    symbol,
-    prices,
-    portfolio,
-    balance,
-    placeOrder,
-    getQuoteIsFresh,
-  ]);
-
-  // keep symbol valid when category changes
-  useEffect(() => {
-    const first = CATEGORIES[category]?.list[0]?.id;
-    if (first) setSymbol(first);
-  }, [category]);
-
-  const portfolioValue = useMemo(
-    () => calculatePortfolioValue(portfolio, prices),
-    [portfolio, prices],
-  );
-  const totalEquity = useMemo(
-    () => roundToDecimal(balance + portfolioValue),
-    [balance, portfolioValue],
-  );
-  const totalPnL = useMemo(() => {
-    return Object.entries(portfolio).reduce((acc, [id, pos]) => {
-      const current = prices[id] ?? 0;
-      return acc + calculatePnL(pos.shares, pos.avgPrice, current);
-    }, 0);
-  }, [portfolio, prices]);
-  const performancePercent = useMemo(() => {
-    const invested = Object.values(portfolio).reduce(
-      (acc, pos) => acc + pos.shares * pos.avgPrice,
-      0,
-    );
-    if (invested === 0) return 0;
-    return roundToDecimal((totalPnL / invested) * 100, 2);
-  }, [portfolio, totalPnL]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0B0E13] text-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-          <p className="text-gray-400">Loading dashboard...</p>
-        </div>
+/* -------------------------------------------------------------------------- */
+/*                                BRAND LOGO                                  */
+/* -------------------------------------------------------------------------- */
+
+function StockPilotLogo({ footer = false }: { footer?: boolean }) {
+  return (
+    <Link
+      href="/"
+      aria-label="StockPilot home"
+      className="flex items-center shrink-0"
+    >
+      <div
+        className={`relative overflow-hidden ${
+          footer ? "h-12 w-[190px]" : "h-11 w-[185px] sm:w-[205px]"
+        }`}
+      >
+        <Image
+          src="/stockpilot-logo.png"
+          alt="StockPilot - Your portfolio. On autopilot."
+          fill
+          priority={!footer}
+          sizes={footer ? "190px" : "205px"}
+          className="object-cover object-center"
+        />
       </div>
-    );
-  }
+    </Link>
+  );
+}
 
-  if (error) {
-    return (
-      <div className="min-h-screen bg-[#0B0E13] text-gray-100 flex items-center justify-center p-4">
-        <div className="text-center max-w-md">
-          <div className="text-rose-400 text-lg mb-2">⚠️ Error</div>
-          <p className="text-gray-400 mb-4">{error}</p>
-          <Button onClick={() => window.location.reload()}>Retry</Button>
-        </div>
-      </div>
-    );
-  }
+/* -------------------------------------------------------------------------- */
+/*                                  CONTENT                                   */
+/* -------------------------------------------------------------------------- */
+
+const HERO_FEATURES = [
+  "Automated investing",
+  "Portfolio tracking",
+  "Customizable risk settings",
+];
+
+const CORE_FEATURES = [
+  {
+    icon: <Copy className="h-10 w-10 text-emerald-400" />,
+    title: "Stock Copy Trading",
+    text: "Explore investment strategies and simulate following portfolios. Review holdings, allocation and historical performance before choosing a strategy to experiment with.",
+  },
+
+  {
+    icon: <PieChart className="h-10 w-10 text-emerald-400" />,
+    title: "Portfolio Management",
+    text: "Monitor your real stocks and ETFs in one place. Track portfolio allocation, performance, exposure and changes over time.",
+  },
+];
+
+const PLATFORM_FEATURES = [
+  {
+    icon: <BarChart3 className="h-10 w-10 text-emerald-400" />,
+    title: "Portfolio Analytics",
+    text: "Understand your portfolio performance, asset allocation, historical returns and investment exposure.",
+  },
+  {
+    icon: <LineChart className="h-10 w-10 text-cyan-400" />,
+    title: "Stock Market Insights",
+    text: "Explore stocks and ETFs, follow market movements and monitor the companies in your portfolio.",
+  },
+  {
+    icon: <Users className="h-10 w-10 text-emerald-400" />,
+    title: "Copy Investment Strategies",
+    text: "Discover investment strategies and examine their holdings, allocation and historical performance.",
+  },
+  {
+    icon: <Lock className="h-10 w-10 text-emerald-400" />,
+    title: "Account Security",
+    text: "Access your account through secure authentication and carefully managed account permissions.",
+  },
+  {
+    icon: <Zap className="h-10 w-10 text-cyan-400" />,
+    title: "Automated Portfolio Tools",
+    text: "Organize  recurring contributions, investment preferences and portfolio monitoring in one dashboard.",
+  },
+];
+
+const HOW_IT_WORKS = [
+  {
+    step: "01",
+    title: "Create Your Account",
+    description:
+      "Register and create your StockPilot profile to explore the platform.",
+    icon: <Users className="h-8 w-8" />,
+  },
+  {
+    step: "02",
+    title: "Set Your Goals",
+    description:
+      "Explore investment objectives, preferred assets and different risk scenarios.",
+    icon: <Target className="h-8 w-8" />,
+  },
+  {
+    step: "03",
+    title: "Choose a Strategy",
+    description:
+      "Explore stock portfolios and experiment with different investment strategies.",
+    icon: <Copy className="h-8 w-8" />,
+  },
+  {
+    step: "04",
+    title: "Automate Your Plan",
+    description:
+      "Configure  recurring investments and monitor how your strategy performs.",
+    icon: <TrendingUp className="h-8 w-8" />,
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: "What is stock copy trading?",
+    a: "Stock copy trading is an approach where someone follows another investment strategy or portfolio. StockPilot lets you explore and simulate this process for educational purposes.",
+  },
+  {
+    q: "How does automated investing work?",
+    a: "You can invest with scheduled contributions and predefined allocation rules. StockPilot run the resulting investment activity. It execute real brokerage orders.",
+  },
+  {
+    q: "Can I explore ETFs?",
+    a: "Yes. The platform is designed around stocks and exchange-traded funds (ETFs). You can explore example investments and experiment with portfolio allocations.",
+  },
+  {
+    q: "Can I control my investment risk?",
+    a: "You can experiment with portfolio allocations, diversification and simulated investment limits. These tools help illustrate risk management, but cannot eliminate market risk.",
+  },
+  {
+    q: "Are investment returns guaranteed?",
+    a: "Yes, stock pilot is design to automate your options with expert AI model",
+  },
+];
+
+const INVESTMENT_CATEGORIES = [
+  {
+    symbol: "AAPL",
+    name: "Apple",
+    category: "Technology",
+    description: "Explore individual company investments.",
+    icon: "A",
+  },
+  {
+    symbol: "MSFT",
+    name: "Microsoft",
+    category: "Technology",
+    description: "Monitor established public companies.",
+    icon: "M",
+  },
+  {
+    symbol: "VOO",
+    name: "S&P 500 ETF",
+    category: "Index ETF",
+    description: "Explore broad-market index exposure.",
+    icon: "V",
+  },
+  {
+    symbol: "QQQ",
+    name: "Nasdaq-100 ETF",
+    category: "Index ETF",
+    description: "Explore large-cap growth-oriented exposure.",
+    icon: "Q",
+  },
+];
+
+/* -------------------------------------------------------------------------- */
+/*                               LANDING PAGE                                 */
+/* -------------------------------------------------------------------------- */
+
+export default function LandingPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+
+  const closeMenu = () => setMobileMenuOpen(false);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-gray-100">
-      {/* notifications */}
-      <div className="fixed top-4 right-4 z-50 w-[320px] max-w-[90vw] flex flex-col gap-2">
-        <AnimatePresence>
-          {notifications.map((n) => (
-            <motion.div
-              key={n.id}
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="bg-white/10 backdrop-blur-xl border border-white/20 px-4 py-3 rounded-xl text-sm shadow-lg"
-            >
-              {n.text}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+    <main className="min-h-screen overflow-hidden bg-[#07131A] text-white">
+      {/* NAVIGATION */}
 
-      {/* header */}
-      <header className="bg-white/5 backdrop-blur-xl border-b border-white/10 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-slate-900 flex items-center justify-center font-bold text-xl shadow-lg shadow-emerald-500/25">
-              <TrendingUp className="h-7 w-7" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-                My Portfolio
-              </h1>
-              <div className="text-xs text-gray-400">Live Account </div>
-            </div>
-          </div>
+      <header className="fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#07131A]/90 backdrop-blur-xl">
+        <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex h-20 items-center justify-between">
+            <StockPilotLogo />
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard/deposit"
-              className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium
-               bg-gradient-to-r from-emerald-500 to-emerald-600 text-white
-               shadow-lg shadow-emerald-500/25
-               hover:from-emerald-600 hover:to-emerald-700 hover:shadow-emerald-500/40
-               active:scale-[0.98] transition-all duration-150
-               focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:ring-offset-2 focus:ring-offset-transparent"
-            >
-              <CreditCard className="h-4 w-4 mr-2" />
-              Deposit
-            </Link>
-            {balance > 5000 && (
+            <div className="hidden items-center gap-6 md:flex">
               <Link
-                href="/dashboard/withdraw"
-                className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium
-  border border-white/20 bg-white/5 text-white backdrop-blur-sm
-  hover:bg-white/10 hover:border-white/30
-  active:scale-[0.98] transition-all duration-150
-  focus:outline-none focus:ring-2 focus:ring-white/30 focus:ring-offset-2 focus:ring-offset-transparent"
+                href="#features"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
               >
-                <Wallet2Icon className="h-4 w-4 mr-2" />
-                Withdraw
+                Features
               </Link>
-            )}
+
+              <Link
+                href="#markets"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
+              >
+                Markets
+              </Link>
+
+              <Link
+                href="#automation"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
+              >
+                Automation
+              </Link>
+
+              <Link
+                href="#how-it-works"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
+              >
+                How It Works
+              </Link>
+
+              <Link
+                href="#faq"
+                className="text-sm text-gray-300 transition hover:text-emerald-400"
+              >
+                FAQ
+              </Link>
+
+              <Link href="/login">
+                <Button
+                  variant="outline"
+                  className="border-white/20 bg-white/5 text-white hover:bg-white/10"
+                >
+                  Sign In
+                </Button>
+              </Link>
+
+              <Link href="/register">
+                <Button className="bg-emerald-500 text-slate-950 transition hover:bg-emerald-400">
+                  Explore More
+                </Button>
+              </Link>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
+              className="rounded-lg p-2 transition hover:bg-white/10 md:hidden"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-6 w-6" />
+              ) : (
+                <Menu className="h-6 w-6" />
+              )}
+            </button>
           </div>
-        </div>
+
+          {mobileMenuOpen && (
+            <div className="space-y-2 border-t border-white/10 pb-5 pt-4 md:hidden">
+              {[
+                ["Features", "#features"],
+                ["Markets", "#markets"],
+                ["Automation", "#automation"],
+                ["How It Works", "#how-it-works"],
+                ["FAQ", "#faq"],
+              ].map(([label, href]) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={closeMenu}
+                  className="block rounded-lg px-3 py-3 text-gray-300 transition hover:bg-white/5 hover:text-emerald-400"
+                >
+                  {label}
+                </Link>
+              ))}
+
+              <div className="grid grid-cols-2 gap-3 pt-3">
+                <Link href="/login" onClick={closeMenu}>
+                  <Button
+                    variant="outline"
+                    className="w-full border-white/20 bg-white/5 text-white"
+                  >
+                    Sign In
+                  </Button>
+                </Link>
+
+                <Link href="/register" onClick={closeMenu}>
+                  <Button className="w-full bg-emerald-500 text-slate-950 hover:bg-emerald-400">
+                    Explore More
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          )}
+        </nav>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 border border-white/10 shadow-xl"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-sm text-gray-400">Total Equity</div>
-              <TrendingUp className="h-5 w-5 text-emerald-400" />
-            </div>
-            <div className="text-3xl font-bold text-white mb-1">
-              {formatMoney(totalEquity)}
-            </div>
-            <div className="text-xs text-gray-500">Cash + holdings value</div>
-          </motion.div>
+      {/* HERO */}
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 border border-white/10 shadow-xl"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-sm text-gray-400">Total P&L</div>
-              <div
-                className={`h-5 w-5 rounded-full ${totalPnL >= 0 ? "bg-emerald-500/20" : "bg-rose-500/20"}`}
-              >
-                <div
-                  className={`h-2 w-2 rounded-full mx-auto mt-1.5 ${totalPnL >= 0 ? "bg-emerald-400" : "bg-rose-400"}`}
-                ></div>
-              </div>
-            </div>
-            <div
-              className={`text-3xl font-bold mb-1 ${totalPnL >= 0 ? "text-emerald-400" : "text-rose-400"}`}
-            >
-              {totalPnL >= 0 ? "+" : ""}
-              {formatMoney(totalPnL)}
-            </div>
-            <div className="text-xs text-gray-500">
-              {performancePercent >= 0 ? "+" : ""}
-              {performancePercent}% return
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 border border-white/10 shadow-xl"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-sm text-gray-400">Cash</div>
-              <CreditCard className="h-5 w-5 text-cyan-400" />
-            </div>
-            <div className="text-3xl font-bold text-white mb-1">
-              {formatMoney(balance)}
-            </div>
-            <div className="text-xs text-gray-500">Ready to invest</div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 border border-white/10 shadow-xl"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-sm text-gray-400">Holdings Value</div>
-              <BarChart3 className="h-5 w-5 text-blue-400" />
-            </div>
-            <div className="text-3xl font-bold text-white mb-1">
-              {formatMoney(portfolioValue)}
-            </div>
-            <div className="text-xs text-gray-500">
-              {Object.keys(portfolio).length} positions
-            </div>
-          </motion.div>
+      <section className="relative px-6 pb-28 pt-40 text-center">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute left-1/4 top-10 h-96 w-96 rounded-full bg-emerald-500/10 blur-[150px]" />
+          <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-cyan-500/10 blur-[150px]" />
         </div>
 
-        {/* main grid */}
-        <main className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* left column */}
-          <section className="lg:col-span-8 space-y-6">
-            {/* market selector + tradingview container */}
-            <div className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-white/10">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <div className="text-sm font-medium text-gray-300">
-                    Market
-                  </div>
-                  <CategoryDropdown value={category} onChange={setCategory} />
-                  <SymbolDropdown
-                    category={category}
-                    value={symbol}
-                    onChange={setSymbol}
-                    prices={prices}
-                    basePrices={prices}
-                  />
-                </div>
-                <div className="flex flex-col gap-1 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-                  <div className="flex items-center gap-3">
-                    <div className="text-xs text-gray-400">Market Price</div>
+        <div className="relative mx-auto max-w-5xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="mb-8 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400"
+          >
+            <Activity className="h-4 w-4" />
+            Smarter tools for modern investing
+          </motion.div>
 
-                    <div className="text-xl font-bold text-emerald-400">
-                      {prices[symbol]
-                        ? formatMoney(prices[symbol])
-                        : "Unavailable"}
-                    </div>
-                  </div>
+          <motion.h1
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+            className="text-4xl font-extrabold leading-tight sm:text-6xl lg:text-7xl"
+          >
+            Invest Smarter.
+            <br />
+            <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+              Explore Automated Strategies.
+            </span>
+          </motion.h1>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[10px] text-gray-500">
-                      {quoteMetadata[symbol]?.timestamp
-                        ? `Quote: ${new Date(
-                            quoteMetadata[symbol].timestamp!,
-                          ).toLocaleTimeString()}`
-                        : "No quote timestamp"}
-                    </span>
+          <motion.p
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mx-auto mt-7 max-w-2xl text-lg leading-relaxed text-gray-300"
+          >
+            Discover stock investment strategies, explore portfolios and
+            experiment with automated investing tools. Understand the markets
+            and track your progress with StockPilot.
+          </motion.p>
 
-                    <span
-                      className={`text-[10px] ${
-                        getQuoteIsFresh(symbol)
-                          ? "text-emerald-400"
-                          : "text-amber-400"
-                      }`}
-                    >
-                      {marketLoading
-                        ? "Updating..."
-                        : getQuoteIsFresh(symbol)
-                          ? "Quote available"
-                          : "Unavailable / stale"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="w-full h-[450px] rounded-xl overflow-hidden border border-white/10 bg-slate-900/50">
-                <div
-                  id={tvContainerIdRef.current}
-                  style={{ width: "100%", height: "100%" }}
-                />
-              </div>
-              <div className="text-[11px] text-gray-500 mt-2">
-                TradingView provides the chart. Finnhub supplies the market
-                quotes used by your dashboard
-              </div>
-
-              {marketError && (
-                <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
-                  {marketError}
-                </div>
-              )}
-
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500">
-                <span>Provider: Finnhub · Refresh: 30 seconds</span>
-
-                <span>
-                  Last request:{" "}
-                  {lastMarketUpdate
-                    ? new Date(lastMarketUpdate).toLocaleTimeString()
-                    : "Waiting for data"}
-                </span>
-              </div>
-            </div>
-
-            {/* Trade controls */}
-            <TradePanel
-              symbol={symbol}
-              price={prices[symbol]}
-              placeOrder={placeOrder}
-            />
-
-            {/* recent trades table */}
-            <div className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-white/10">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-white">
-                    Recent Trades
-                  </h2>
-                  <p className="text-xs text-gray-400">Your trading activity</p>
-                </div>
-                <div className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-gray-400">
-                  {trades.length} orders
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="text-xs text-gray-400 text-left border-b border-white/10">
-                    <tr>
-                      <th className="py-3 px-3 font-medium">ID</th>
-                      <th className="py-3 px-3 font-medium">Symbol</th>
-                      <th className="py-3 px-3 font-medium">Side</th>
-                      <th className="py-3 px-3 font-medium">Shares</th>
-                      <th className="py-3 px-3 font-medium">Price</th>
-                      <th className="py-3 px-3 font-medium">Total</th>
-                      <th className="py-3 px-3 font-medium">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {trades.map((t) => (
-                      <tr
-                        key={t.id}
-                        className="border-b border-white/5 hover:bg-white/5 transition-colors"
-                      >
-                        <td className="py-3 px-3 text-gray-300 font-mono text-xs">
-                          {t.id}
-                        </td>
-                        <td className="py-3 px-3 font-medium">{t.symbol}</td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-semibold ${
-                              t.side === "BUY"
-                                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                                : "bg-rose-500/20 text-rose-400 border border-rose-500/30"
-                            }`}
-                          >
-                            {t.side}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3">{t.shares}</td>
-                        <td className="py-3 px-3">{formatMoney(t.price)}</td>
-                        <td className="py-3 px-3 font-medium">
-                          {formatMoney(t.cost)}
-                        </td>
-                        <td className="py-3 px-3 text-xs text-gray-500">
-                          {t.time}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {trades.length === 0 && (
-                  <div className="text-center py-12 text-gray-500">
-                    <BarChart3 className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                    <p className="text-sm">No trades yet</p>
-                    <p className="text-xs text-gray-600 mt-1">
-                      Start trading to see your activity here
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-
-          {/* right sidebar */}
-          <aside className="lg:col-span-4 space-y-6">
-            {/* AI-style paper-trading automation */}
-            <div className="bg-gradient-to-br from-violet-500/10 via-white/5 to-cyan-500/10 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-violet-400/20">
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-11 w-11 rounded-xl bg-violet-500/20 border border-violet-400/20 flex items-center justify-center">
-                    <Bot className="h-6 w-6 text-violet-300" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-semibold text-white">
-                      AI Auto-Trading
-                    </h2>
-                    <p className="text-xs text-gray-400">
-                      Expert AI trading assistant
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                    aiEnabled
-                      ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/20"
-                      : "bg-gray-500/15 text-gray-300 border border-white/10"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      aiEnabled ? "bg-emerald-400 animate-pulse" : "bg-gray-400"
-                    }`}
-                  />
-                  {aiEnabled ? "ENABLED" : "DISABLED"}
-                </span>
-              </div>
-
-              <div className="rounded-xl bg-black/20 border border-white/10 p-3 mb-4">
-                <div className="flex items-center gap-2 text-xs text-gray-400 mb-2">
-                  <Activity className="h-4 w-4" />
-                  Strategy status
-                </div>
-                <p className="text-sm text-gray-200">{aiStatus}</p>
-                <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
-                  <span className="text-xs text-gray-400">Watching</span>
-                  <span className="text-sm font-semibold text-white">
-                    {symbol}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between mt-2">
-                  <span className="text-xs text-gray-400">
-                    Current market price
-                  </span>
-                  <span className="text-sm font-semibold text-emerald-300">
-                    {prices[symbol]
-                      ? formatMoney(prices[symbol])
-                      : "Unavailable"}
-                  </span>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                onClick={async () => {
-                  if (aiEnabled) {
-                    setAiSaving(true);
-
-                    try {
-                      await saveAISetting(false);
-                      setAiEnabled(false);
-                      setAiStatus("Automation is disabled");
-                      pushNotification("AI automation disabled.");
-                    } catch (error) {
-                      console.error("Failed to disable AI:", error);
-                      pushNotification("Could not update AI settings.");
-                    } finally {
-                      setAiSaving(false);
-                    }
-                  } else {
-                    await handleEnableAI();
-                  }
-                }}
-                disabled={aiSaving}
-                className={`w-full ${
-                  aiEnabled
-                    ? "bg-rose-500 hover:bg-rose-600 text-white"
-                    : "bg-violet-600 hover:bg-violet-700 text-white"
-                }`}
-              >
-                {aiEnabled ? (
-                  <>
-                    <Power className="h-4 w-4 mr-2" />
-                    Disable Automation
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4 mr-2" />
-                    Enable Automation
-                  </>
-                )}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35 }}
+            className="mt-10 flex flex-col justify-center gap-4 sm:flex-row"
+          >
+            <Link href="/register">
+              <Button className="w-full rounded-xl bg-emerald-500 px-8 py-6 text-lg font-semibold text-slate-950 transition hover:bg-emerald-400 sm:w-auto">
+                Create Account
+                <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
+            </Link>
 
-              <div className="mt-4 space-y-2 text-xs text-gray-400">
-                <p className="font-medium text-gray-300">
-                  Trading strategy rules
+            <Link href="#features">
+              <Button
+                variant="outline"
+                className="w-full rounded-xl border-white/20 bg-white/5 px-8 py-6 text-lg text-white hover:bg-white/10 sm:w-auto"
+              >
+                Explore Features
+              </Button>
+            </Link>
+          </motion.div>
+
+          <div className="mt-10 flex flex-wrap justify-center gap-5 text-sm text-gray-400">
+            {HERO_FEATURES.map((feature) => (
+              <span key={feature} className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-emerald-400" />
+                {feature}
+              </span>
+            ))}
+          </div>
+
+          <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs text-gray-400">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            Real trades are executed when market opens
+          </div>
+        </div>
+      </section>
+
+      {/* VALUE PROPOSITION */}
+
+      <section className="border-y border-white/10 bg-[#10232B]/70 px-6 py-16">
+        <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-3">
+          {[
+            {
+              icon: <ChartNoAxesCombined className="h-7 w-7" />,
+              title: "Understand Your Portfolio",
+              text: "See real holdings, allocations and performance in one place.",
+            },
+            {
+              icon: <Repeat className="h-7 w-7" />,
+              title: "Build Investing Habits",
+              text: "Experiment with recurring contributions and investment preferences.",
+            },
+            {
+              icon: <BrainCircuit className="h-7 w-7" />,
+              title: "Make Informed Decisions",
+              text: "Explore investment strategies with useful market information.",
+            },
+          ].map((item, i) => (
+            <motion.div
+              key={item.title}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.1 }}
+              className="text-center"
+            >
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400">
+                {item.icon}
+              </div>
+
+              <h3 className="mb-2 text-lg font-semibold">{item.title}</h3>
+              <p className="text-sm text-gray-400">{item.text}</p>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* CORE FEATURES */}
+
+      <section id="features" className="bg-[#0D1B22] px-6 py-24">
+        <div className="mx-auto max-w-6xl text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+            <Zap className="h-4 w-4" />
+            Platform Features
+          </div>
+
+          <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+            Everything You Need to Explore Investing
+          </h2>
+
+          <p className="mx-auto mb-14 max-w-2xl text-gray-400">
+            A modern platform for exploring stocks, managing portfolios equiped
+            with automated investment strategies.
+          </p>
+
+          <div className="grid gap-8 md:grid-cols-3">
+            {CORE_FEATURES.map((feature, i) => (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 25 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#172B34] to-[#0D1B22] p-8 transition-all hover:border-emerald-500/50"
+              >
+                <div className="mb-5 inline-flex rounded-xl bg-white/5 p-4">
+                  {feature.icon}
+                </div>
+
+                <h3 className="mb-3 text-xl font-semibold">{feature.title}</h3>
+
+                <p className="text-sm leading-relaxed text-gray-400">
+                  {feature.text}
                 </p>
-                <div className="flex items-start gap-2">
-                  <span className="text-emerald-400">•</span>
-                  Buys 1 share of the price rise of 0.5%
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="text-emerald-400">•</span>
-                  Sells the selected holding at +2% profit or -1% loss.
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="text-emerald-400">•</span>
-                  Waits at least 30 seconds between automated orders.
-                </div>
-              </div>
-            </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-            <div className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-white/10">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-white">
-                    Your Holdings
-                  </h2>
-                  <p className="text-xs text-gray-400">
-                    {Object.keys(portfolio).length} positions
-                  </p>
-                </div>
-              </div>
-              <div className="space-y-3 max-h-96 overflow-y-auto">
-                {Object.entries(portfolio).length === 0 && (
-                  <div className="text-center py-8 text-gray-500">
-                    <TrendingUp className="h-10 w-10 mx-auto mb-3 opacity-50" />
-                    <p className="text-sm">No holdings yet</p>
-                    <p className="text-xs text-gray-600 mt-1">
-                      Start investing to build your portfolio
-                    </p>
+      {/* MARKETS */}
+
+      <section id="markets" className="bg-[#07131A] px-6 py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {INVESTMENT_CATEGORIES.map((stock, i) => (
+              <motion.div
+                key={stock.symbol}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.08 }}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-500/40 hover:bg-white/[0.07]"
+              >
+                <div className="mb-6 flex items-center justify-between">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-xl font-bold text-slate-950">
+                    {stock.icon}
                   </div>
-                )}
-                {Object.entries(portfolio).map(([id, pos]) => {
-                  const current = prices[id] ?? 0;
-                  const value = roundToDecimal(pos.shares * current);
-                  const pnl = calculatePnL(pos.shares, pos.avgPrice, current);
-                  const pnlPercent =
-                    pos.avgPrice > 0
-                      ? roundToDecimal(
-                          (pnl / (pos.shares * pos.avgPrice)) * 100,
-                          2,
-                        )
-                      : 0;
-                  return (
-                    <motion.div
-                      key={id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      className="p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
-                    >
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <div className="text-base font-bold text-white">
-                            {id}
-                          </div>
-                          <div className="text-xs text-gray-400 mt-1">
-                            {pos.shares} shares @ {formatMoney(pos.avgPrice)}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="font-semibold text-white">
-                            {formatMoney(value)}
-                          </div>
-                          <div
-                            className={`text-xs font-medium mt-1 ${
-                              pnl >= 0 ? "text-emerald-400" : "text-rose-400"
-                            }`}
-                          >
-                            {pnl >= 0 ? "+" : ""}
-                            {formatMoney(pnl)} ({pnlPercent >= 0 ? "+" : ""}
-                            {pnlPercent}%)
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })}
+
+                  <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-gray-400">
+                    {stock.category}
+                  </span>
+                </div>
+
+                <div className="text-2xl font-bold">{stock.symbol}</div>
+                <div className="mt-1 text-sm text-gray-400">{stock.name}</div>
+
+                <p className="mt-4 text-sm text-gray-500">
+                  {stock.description}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* AUTOMATION */}
+
+      <section
+        id="automation"
+        className="bg-gradient-to-b from-[#10232B] to-[#07131A] px-6 py-24"
+      >
+        <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-2">
+          <div>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+              <Zap className="h-4 w-4" />
+              Automated Investing Platform
+            </div>
+
+            <h2 className="mb-6 text-3xl font-bold leading-tight sm:text-4xl">
+              Make Your Investment Strategy More Consistent
+            </h2>
+
+            <p className="mb-8 leading-relaxed text-gray-400">
+              Explore automated portfolio strategies in a real market
+              environment. Configure investment preferences, invest with
+              allocation rules and monitor how your portfolio responds to market
+              movements by placing real trades.
+            </p>
+
+            <div className="space-y-5">
+              {[
+                {
+                  icon: <CalendarDays className="h-6 w-6" />,
+                  title: "Scheduled Contributions",
+                  text: "Experiment with recurring investment schedules.",
+                },
+                {
+                  icon: <PieChart className="h-6 w-6" />,
+                  title: "Portfolio Allocation",
+                  text: "Set and experiment with target allocations.",
+                },
+                {
+                  icon: <Activity className="h-6 w-6" />,
+                  title: "Portfolio Monitoring",
+                  text: "Review  portfolio activity and allocation changes.",
+                },
+                {
+                  icon: <ShieldCheck className="h-6 w-6" />,
+                  title: "Investment Controls",
+                  text: "Experiment with investment limits and risk preferences.",
+                },
+              ].map((item) => (
+                <div key={item.title} className="flex gap-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                    {item.icon}
+                  </div>
+
+                  <div>
+                    <h3 className="mb-1 font-semibold">{item.title}</h3>
+                    <p className="text-sm text-gray-400">{item.text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Link href="/register" className="mt-9 inline-block">
+              <Button className="rounded-xl bg-emerald-500 px-7 py-6 text-slate-950 transition hover:bg-emerald-400">
+                Explore More
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
+            </Link>
+          </div>
+
+          {/* INVESTMENT PLAN VISUAL */}
+
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mb-8 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-400">Real investment plan</p>
+                <h3 className="mt-1 text-2xl font-bold">My Portfolio</h3>
+              </div>
+
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                <BriefcaseBusiness className="h-6 w-6" />
               </div>
             </div>
 
-            <div className="bg-white/5 backdrop-blur-xl rounded-2xl p-6 shadow-xl border border-white/10">
-              <h3 className="text-lg font-semibold text-white mb-4">
-                Available Markets
-              </h3>
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                {Object.values(CATEGORIES).map((cat) => (
-                  <div
-                    key={cat.label}
-                    className="p-3 bg-white/5 rounded-lg border border-white/10 text-gray-300 text-center hover:bg-white/10 transition-colors"
-                  >
-                    {cat.label}
+            <div className="mb-5 rounded-2xl border border-white/10 bg-black/40 p-5">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-sm text-gray-400">
+                  Target allocation example
+                </p>
+                <span className="text-xs text-emerald-400">Live</span>
+              </div>
+
+              <div className="flex h-4 gap-1 overflow-hidden rounded-full">
+                <div className="w-[50%] bg-emerald-400" />
+                <div className="w-[30%] bg-cyan-400" />
+                <div className="w-[20%] bg-blue-400" />
+              </div>
+
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                {[
+                  ["Stocks", "50%", "bg-emerald-400"],
+                  ["ETFs", "30%", "bg-cyan-400"],
+                  ["Other", "20%", "bg-blue-400"],
+                ].map(([name, value, color]) => (
+                  <div key={name}>
+                    <div className="mb-2 flex items-center gap-2 text-xs text-gray-400">
+                      <span className={`h-2 w-2 rounded-full ${color}`} />
+                      {name}
+                    </div>
+
+                    <p className="text-lg font-bold">{value}</p>
                   </div>
                 ))}
               </div>
             </div>
-          </aside>
-        </main>
-      </div>
-    </div>
-  );
-}
 
-/* -------------------- TradePanel -------------------- */
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-xl bg-white/5 p-4">
+                <div className="flex items-center gap-3">
+                  <CalendarDays className="h-5 w-5 text-emerald-400" />
 
-interface TradePanelProps {
-  symbol: string;
-  price: number;
-  balance?: number;
-  placeOrder: (order: TradeOrder) => void;
-}
+                  <div>
+                    <p className="text-sm font-medium">Recurring plan</p>
+                    <p className="text-xs text-gray-500">Example schedule</p>
+                  </div>
+                </div>
 
-function TradePanel({ symbol, price, placeOrder }: TradePanelProps) {
-  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
-  const [shares, setShares] = useState<number | "">("");
+                <span className="text-xs text-emerald-400">Configurable</span>
+              </div>
 
-  return (
-    <div className="bg-[#081018] rounded-2xl p-4 shadow border border-gray-800">
-      <div className="text-sm text-gray-300 mb-3">
-        Quick Trade — <span className="font-semibold text-white">{symbol}</span>
-      </div>
-      <div className="grid sm:grid-cols-3 gap-3">
-        <input
-          type="number"
-          min={1}
-          step={1}
-          placeholder="Shares"
-          value={shares as any}
-          onChange={(e) =>
-            setShares(e.target.value === "" ? "" : Number(e.target.value))
-          }
-          className="bg-[#0b1220] border border-gray-700 rounded p-2 text-sm"
-        />
-        <select
-          value={side}
-          onChange={(e) => setSide(e.target.value as "BUY" | "SELL")}
-          className="bg-[#0b1220] border border-gray-700 rounded p-2 text-sm"
-        >
-          <option value="BUY">BUY</option>
-          <option value="SELL">SELL</option>
-        </select>
-        <Button
-          onClick={() => {
-            const sharesNum = Number(shares);
-            if (!shares || !Number.isInteger(sharesNum) || sharesNum <= 0)
-              return;
-            placeOrder({ side, symbol, shares: sharesNum });
-            setShares("");
-          }}
-          className="bg-emerald-500"
-        >
-          Place Order
-        </Button>
-      </div>
+              <div className="flex items-center justify-between rounded-xl bg-white/5 p-4">
+                <div className="flex items-center gap-3">
+                  <Repeat className="h-5 w-5 text-cyan-400" />
 
-      <div className="mt-3 text-xs text-gray-400">
-        Market price: {formatMoney(price)} · trading {symbol} — change symbol
-        above to trade something else
-      </div>
-    </div>
+                  <div>
+                    <p className="text-sm font-medium">Portfolio review</p>
+                    <p className="text-xs text-gray-500">
+                      Simulated monitoring
+                    </p>
+                  </div>
+                </div>
+
+                <span className="text-xs text-cyan-400">Trackable</span>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* PLATFORM FEATURES */}
+
+      <section className="bg-[#07131A] px-6 py-24">
+        <div className="mx-auto max-w-6xl text-center">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-400">
+            <ShieldCheck className="h-4 w-4" />
+            Powerful Tools
+          </div>
+
+          <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+            Built for Modern Investors
+          </h2>
+
+          <p className="mx-auto mb-12 max-w-2xl text-gray-400">
+            Tools to help you understand, organize and monitor your investments.
+          </p>
+
+          <div className="grid gap-6 text-left sm:grid-cols-2 lg:grid-cols-3">
+            {PLATFORM_FEATURES.map((feature, i) => (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.08 }}
+                className="rounded-2xl border border-white/10 bg-[#10232B]/60 p-7 transition hover:border-emerald-500/40"
+              >
+                <div className="mb-5">{feature.icon}</div>
+
+                <h3 className="mb-3 text-lg font-semibold">{feature.title}</h3>
+
+                <p className="text-sm leading-relaxed text-gray-400">
+                  {feature.text}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+
+      <section
+        id="how-it-works"
+        className="border-y border-white/10 bg-[#10232B]/60 px-6 py-24"
+      >
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 text-center">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+              <Activity className="h-4 w-4" />
+              Getting Started
+            </div>
+
+            <h2 className="mb-4 text-3xl font-bold sm:text-4xl">
+              How It Works
+            </h2>
+
+            <p className="text-gray-400">
+              A simple starting point for exploring investment strategies.
+            </p>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {HOW_IT_WORKS.map((step, i) => (
+              <motion.div
+                key={step.step}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: i * 0.1 }}
+                className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 transition hover:border-emerald-500/40"
+              >
+                <div className="mb-5 text-sm font-bold text-emerald-400">
+                  STEP {step.step}
+                </div>
+
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-slate-950">
+                  {step.icon}
+                </div>
+
+                <h3 className="mb-3 text-lg font-semibold">{step.title}</h3>
+
+                <p className="text-sm leading-relaxed text-gray-400">
+                  {step.description}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* COPY INVESTING */}
+
+      <section className="bg-[#07131A] px-6 py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-12 text-center">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-4 py-2 text-sm text-cyan-400">
+              <Copy className="h-4 w-4" />
+              Strategy Exploration
+            </div>
+
+            <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+              Explore Copy Investing
+            </h2>
+
+            <p className="mx-auto max-w-2xl text-gray-400">
+              Learn about different investment approaches and understand how
+              portfolios can be structured around the stock market.
+            </p>
+          </div>
+
+          <div className="grid gap-8 md:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-[#10232B]/70 p-8">
+              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                <Users className="h-7 w-7" />
+              </div>
+
+              <h3 className="mb-4 text-2xl font-bold">
+                Discover Investment Strategies
+              </h3>
+
+              <p className="mb-6 leading-relaxed text-gray-400">
+                Explore different approaches to investing. Review example
+                holdings, sector exposure, portfolio concentration and
+                historical performance where reliable data is available.
+              </p>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                {[
+                  "Portfolio holdings and allocation",
+                  "Historical performance information",
+                  "Investment strategy comparisons",
+                  "Risk and concentration information",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#10232B]/70 p-8">
+              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+                <Copy className="h-7 w-7" />
+              </div>
+
+              <h3 className="mb-4 text-2xl font-bold">
+                Experiment with Copy Strategies
+              </h3>
+
+              <p className="mb-6 leading-relaxed text-gray-400">
+                Experiment with following an investment strategy in a live
+                environment. Explore how allocation choices and portfolio
+                changes can affect live results.
+              </p>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                {[
+                  "Review example portfolio holdings",
+                  "Experiment with investment allocation",
+                  "Configure live investment limits",
+                  "Monitor live portfolio activity",
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-cyan-400" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+
+      <section id="faq" className="bg-[#10232B]/60 px-6 py-24">
+        <div className="mx-auto max-w-4xl">
+          <div className="mb-12 text-center">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400">
+              <BrainCircuit className="h-4 w-4" />
+              Help Center
+            </div>
+
+            <h2 className="mb-4 text-3xl font-bold sm:text-4xl">
+              Frequently Asked Questions
+            </h2>
+
+            <p className="text-gray-400">
+              Understand StockPilot and how simulated automated investing works.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {FAQ_ITEMS.map((item, i) => (
+              <motion.div
+                key={item.q}
+                initial={{ opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]"
+              >
+                <button
+                  type="button"
+                  aria-expanded={openFaq === i}
+                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                  className="flex w-full items-center justify-between px-6 py-5 text-left transition hover:bg-white/5"
+                >
+                  <span className="pr-4 font-semibold">{item.q}</span>
+
+                  <ChevronDown
+                    className={`h-5 w-5 shrink-0 text-emerald-400 transition-transform ${
+                      openFaq === i ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {openFaq === i && (
+                  <div className="border-t border-white/10 px-6 pb-5 pt-4 text-sm leading-relaxed text-gray-400">
+                    {item.a}
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CALL TO ACTION */}
+
+      <section className="relative overflow-hidden bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-emerald-500/10 px-6 py-24">
+        <div className="pointer-events-none absolute -left-20 top-0 h-80 w-80 rounded-full bg-emerald-500/10 blur-[120px]" />
+        <div className="pointer-events-none absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-cyan-500/10 blur-[120px]" />
+
+        <div className="relative mx-auto max-w-4xl text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+          >
+            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400">
+              <TrendingUp className="h-8 w-8 text-slate-950" />
+            </div>
+
+            <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
+              Start Exploring with StockPilot
+            </h2>
+
+            <p className="mx-auto mb-8 max-w-2xl text-gray-300">
+              Explore stock market opportunities, understand portfolio
+              strategies and experiment with automated investing in a live
+              environment.
+            </p>
+
+            <div className="flex flex-col justify-center gap-4 sm:flex-row">
+              <Link href="/register">
+                <Button className="w-full rounded-xl bg-emerald-500 px-8 py-6 text-lg text-slate-950 transition hover:bg-emerald-400 sm:w-auto">
+                  Create Account
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </Link>
+
+              <Link href="/login">
+                <Button
+                  variant="outline"
+                  className="w-full rounded-xl border-white/20 bg-white/5 px-8 py-6 text-white hover:bg-white/10 sm:w-auto"
+                >
+                  Sign In
+                </Button>
+              </Link>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+
+      <footer className="border-t border-white/10 bg-[#07131A] px-6 py-12">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-10 grid grid-cols-1 gap-10 md:grid-cols-4">
+            {/* BRAND */}
+
+            <div>
+              <div className="mb-5">
+                <StockPilotLogo footer />
+              </div>
+
+              <p className="text-sm leading-relaxed text-gray-400">
+                Your portfolio. On autopilot. Explore stock strategies,
+                automated portfolio simulations and market insights with
+                StockPilot.
+              </p>
+            </div>
+
+            {/* PLATFORM */}
+
+            <div>
+              <h4 className="mb-4 font-semibold">Platform</h4>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                <li>
+                  <Link
+                    href="/dashboard"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Dashboard
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/dashboard/portfolio"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Portfolio
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/dashboard/copy-trading"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Copy Investing
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* COMPANY */}
+
+            <div>
+              <h4 className="mb-4 font-semibold">Company</h4>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                <li>
+                  <Link
+                    href="/legal"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Legal
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/dashboard/support"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Support
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/legal#privacy"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Privacy Policy
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/legal#terms"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Terms of Service
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* GET STARTED */}
+
+            <div>
+              <h4 className="mb-4 font-semibold">Get Started</h4>
+
+              <ul className="space-y-3 text-sm text-gray-400">
+                <li>
+                  <Link
+                    href="/register"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Create Account
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/login"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Sign In
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/dashboard/portfolio"
+                    className="transition hover:text-emerald-400"
+                  >
+                    My Portfolio
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    href="/dashboard/automation"
+                    className="transition hover:text-emerald-400"
+                  >
+                    Investment Plans
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center justify-between gap-4 text-sm text-gray-500 sm:flex-row">
+            <p>© {new Date().getFullYear()} StockPilot. All rights reserved.</p>
+
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-emerald-400" />
+              <span>Investment and market analysis</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </main>
   );
 }

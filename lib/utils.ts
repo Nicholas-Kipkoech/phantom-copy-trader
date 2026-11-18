@@ -5,13 +5,16 @@ import { twMerge } from "tailwind-merge";
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+export const formatMoney = (value: number | null | undefined): string => {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "$0.00";
+  }
 
-export function formatMoney(n: number): string {
-  return `$${n.toLocaleString(undefined, {
+  return `$${value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
-}
+};
 
 export function validateEmail(email: string): boolean {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,7 +37,7 @@ export function roundToDecimal(value: number, decimals: number = 2): number {
 
 export function calculatePortfolioValue(
   portfolio: Record<string, { shares: number; avgPrice: number }>,
-  prices: Record<string, number>
+  prices: Record<string, number>,
 ): number {
   return Object.entries(portfolio).reduce((acc, [id, pos]) => {
     const price = prices[id] ?? 0;
@@ -45,14 +48,14 @@ export function calculatePortfolioValue(
 export function calculatePnL(
   shares: number,
   avgPrice: number,
-  currentPrice: number
+  currentPrice: number,
 ): number {
   return roundToDecimal((currentPrice - avgPrice) * shares);
 }
 
 export function debounce<T extends (...args: any[]) => any>(
   func: T,
-  wait: number
+  wait: number,
 ): (...args: Parameters<T>) => void {
   let timeout: NodeJS.Timeout | null = null;
   return function executedFunction(...args: Parameters<T>) {

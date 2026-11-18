@@ -251,7 +251,7 @@ export const DEFAULT_SYMBOL = "AAPL";
 export const START_BALANCE = 100000;
 export const ADD_FUNDS_AMOUNT = 5000;
 
-export const PRICE_UPDATE_INTERVAL = 2500; // ms
+export const PRICE_UPDATE_INTERVAL = 250; // ms
 export const MAX_NOTIFICATIONS = 4;
 export const MAX_TRADES_HISTORY = 50;
 

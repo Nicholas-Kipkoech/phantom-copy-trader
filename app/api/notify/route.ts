@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     // ✅ New user registration
     if (type === "registration") {
       subject = `🎉 New potential client just signed up💰💰💰: ${sanitizedName}`;
-= `
+html = `
       <div style="font-family:Arial,sans-serif;color:#333;">
         <div style="background:#f0fdf4;padding:20px;border-radius:10px;text-align:center;">
           <h2 style="color:#059669;">New User Registration</h2>

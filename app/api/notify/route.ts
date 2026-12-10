@@ -12,7 +12,7 @@ const notifyEmail = process.env.NOTIFY_EMAIL;
 
 if (!smtpHost || !smtpUser || !smtpPass || !notifyEmail) {
   console.warn(
-    "SMTP configuration incomplete. Email notifications will not work."
+    "SMTP configuration incomplete. Email notifications will not work.",
   );
 }
 
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     if (!smtpHost || !smtpUser || !smtpPass || !notifyEmail) {
       return NextResponse.json(
         { message: "Email service is not configured" },
-        { status: 503 }
+        { status: 503 },
       );
     }
 
@@ -44,15 +44,18 @@ export async function POST(req: Request) {
     // Validation
     if (!type || !name || !email) {
       return NextResponse.json(
-        { message: "Missing required fields: type, name, and email are required" },
-        { status: 400 }
+        {
+          message:
+            "Missing required fields: type, name, and email are required",
+        },
+        { status: 400 },
       );
     }
 
     if (!validateEmail(email)) {
       return NextResponse.json(
         { message: "Invalid email format" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -69,7 +72,7 @@ export async function POST(req: Request) {
     // ✅ New user registration
     if (type === "registration") {
       subject = `🎉 New potential client just signed up💰💰💰: ${sanitizedName}`;
-html = `
+      html = `
       <div style="font-family:Arial,sans-serif;color:#333;">
         <div style="background:#f0fdf4;padding:20px;border-radius:10px;text-align:center;">
           <h2 style="color:#059669;">New User Registration</h2>
@@ -89,7 +92,7 @@ html = `
       if (!depositAmount) {
         return NextResponse.json(
           { message: "Deposit amount is required for deposit notifications" },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -114,7 +117,7 @@ html = `
         if (fileSize > 10 * 1024 * 1024) {
           return NextResponse.json(
             { message: "File size exceeds 10MB limit" },
-            { status: 400 }
+            { status: 400 },
           );
         }
         attachments.push({
@@ -133,7 +136,7 @@ html = `
             message:
               "Withdrawal amount is required for withdrawal notifications",
           },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -158,7 +161,7 @@ html = `
       if (!withdrawalAmount) {
         return NextResponse.json(
           { message: "Withdrawal amount is required" },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -178,13 +181,16 @@ html = `
       </div>`;
     } else {
       return NextResponse.json(
-        { message: "Invalid notification type. Must be one of: registration, deposit, withdrawal, withdrawal_complete" },
-        { status: 400 }
+        {
+          message:
+            "Invalid notification type. Must be one of: registration, deposit, withdrawal, withdrawal_complete",
+        },
+        { status: 400 },
       );
     }
 
     await transporter.sendMail({
-      from: `"Forex Managed Investments" <${smtpUser}>`,
+      from: `"Stocks Copy Trader " <${smtpUser}>`,
       to: notifyEmail,
       subject,
       html,
@@ -196,9 +202,6 @@ html = `
     console.error("Error sending notification email:", error);
     const errorMessage =
       error instanceof Error ? error.message : "Failed to send email";
-    return NextResponse.json(
-      { message: errorMessage },
-      { status: 500 }
-    );
+    return NextResponse.json({ message: errorMessage }, { status: 500 });
   }
 }

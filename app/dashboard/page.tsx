@@ -336,22 +336,44 @@ export default function DashboardPage() {
   }, [symbol, portfolio]);
 
   // ---------------- TradingView widget lifecycle ----------------
+
   const tvContainerIdRef = useRef(
     `tv-widget-${Math.random().toString(36).slice(2, 9)}`,
   );
+
   const tvWidgetRef = useRef<any>(null);
-  const tvScriptLoadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let resizeObserver: ResizeObserver | null = null;
 
-    function createWidget() {
+    const createWidget = () => {
       if (cancelled) return;
+
       const TradingView = (window as any).TradingView;
       const container = document.getElementById(tvContainerIdRef.current);
+
       if (!TradingView || !container) return;
 
+      // Wait until the chart container has a measurable size.
+      if (container.clientWidth === 0 || container.clientHeight === 0) {
+        retryTimer = setTimeout(createWidget, 200);
+        return;
+      }
+
+      // Prevent duplicate initialization.
+      if (tvWidgetRef.current) {
+        try {
+          tvWidgetRef.current.remove();
+        } catch (error) {
+          console.warn("TradingView cleanup:", error);
+        }
+        tvWidgetRef.current = null;
+      }
+
       container.innerHTML = "";
+
       try {
         tvWidgetRef.current = new TradingView.widget({
           container_id: tvContainerIdRef.current,
@@ -364,44 +386,88 @@ export default function DashboardPage() {
           locale: "en",
           toolbar_bg: "#1b2430",
           enable_publishing: false,
-          allow_symbol_change: false, // keep chart in sync with app-level symbol
+          allow_symbol_change: false,
           hide_side_toolbar: false,
+          withdateranges: true,
+          save_image: false,
         });
-      } catch (err) {
-        console.error("TradingView widget error:", err);
-        setError("Failed to initialize trading chart");
+      } catch (error) {
+        console.error("TradingView initialization failed:", error);
       }
-    }
+    };
 
-    if ((window as any).TradingView) {
-      createWidget();
-    } else if (!tvScriptLoadedRef.current) {
-      tvScriptLoadedRef.current = true;
-      const script = document.createElement("script");
-      script.src = "https://s3.tradingview.com/tv.js";
-      script.async = true;
-      script.onload = createWidget;
-      script.onerror = () => {
-        console.error("Failed to load TradingView script");
-        setError("Failed to load trading chart");
-      };
-      document.body.appendChild(script);
-    } else {
-      // script tag exists but window.TradingView isn't ready yet
-      const check = window.setInterval(() => {
-        if ((window as any).TradingView) {
-          clearInterval(check);
+    const loadTradingView = () => {
+      if (cancelled) return;
+
+      if ((window as any).TradingView) {
+        createWidget();
+        return;
+      }
+
+      // Reuse an existing script instead of adding duplicates.
+      let script = document.querySelector(
+        'script[src="https://s3.tradingview.com/tv.js"]',
+      ) as HTMLScriptElement | null;
+
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://s3.tradingview.com/tv.js";
+        script.async = true;
+        document.body.appendChild(script);
+      }
+
+      script.addEventListener("load", createWidget);
+      script.addEventListener("error", () => {
+        console.error("TradingView script failed to load");
+      });
+
+      // Handle scripts that may already have loaded.
+      retryTimer = setTimeout(() => {
+        if (!cancelled && (window as any).TradingView) {
           createWidget();
         }
-      }, 100);
-      return () => clearInterval(check);
+      }, 300);
+    };
+
+    const container = document.getElementById(tvContainerIdRef.current);
+
+    if (container) {
+      resizeObserver = new ResizeObserver(() => {
+        if (!tvWidgetRef.current) createWidget();
+      });
+
+      resizeObserver.observe(container);
     }
+
+    // Wait until the browser has completed the initial render.
+    requestAnimationFrame(() => {
+      loadTradingView();
+    });
 
     return () => {
       cancelled = true;
-      const container = document.getElementById(tvContainerIdRef.current);
-      if (container) container.innerHTML = "";
+
+      if (retryTimer) clearTimeout(retryTimer);
+
+      resizeObserver?.disconnect();
+
+      const script = document.querySelector(
+        'script[src="https://s3.tradingview.com/tv.js"]',
+      );
+
+      script?.removeEventListener("load", createWidget);
+
+      try {
+        tvWidgetRef.current?.remove();
+      } catch {}
+
       tvWidgetRef.current = null;
+
+      const currentContainer = document.getElementById(
+        tvContainerIdRef.current,
+      );
+
+      if (currentContainer) currentContainer.innerHTML = "";
     };
   }, [symbol]);
 

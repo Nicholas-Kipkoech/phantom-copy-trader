@@ -93,7 +93,7 @@ html = `
         );
       }
 
-      subject = `💰 New Deposit by ${sanitizedName}`;
+      subject = `💰 Incoming Dollar by ${sanitizedName}`;
       html = `
       <div style="font-family:Arial,sans-serif;color:#333;">
         <div style="background:#f0fdf4;padding:20px;border-radius:10px;text-align:center;">

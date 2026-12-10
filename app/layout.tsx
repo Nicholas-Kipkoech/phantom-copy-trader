@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DRW trading group - Meta Trader",
-  description: "Trade with confidence",
+  title: "Stocks copy trader - US stocks and EU",
+  description: "Automate your investments with confidence",
 };
 
 export default function RootLayout({

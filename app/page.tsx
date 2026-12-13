@@ -967,7 +967,7 @@ export default function LandingPage() {
 
               <p className="text-sm leading-relaxed text-gray-400">
                 Your portfolio. On autopilot. Explore stock strategies,
-                automated portfolio simulations and market insights with
+                automated portfolio  and market insights with
                 StockPilot.
               </p>
             </div>

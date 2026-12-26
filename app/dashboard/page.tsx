@@ -1361,7 +1361,7 @@ function TradingViewChartGrid({ markets }: { markets: ChartMarket[] }) {
 
     let widget: any = null;
     let lastWidth = 0;
-    let resizeTimer: ReturnType<typeof window.setTimeout>;
+    let resizeTimer: number | undefined;
 
     const createWidget = () => {
       const width = Math.floor(container.getBoundingClientRect().width);

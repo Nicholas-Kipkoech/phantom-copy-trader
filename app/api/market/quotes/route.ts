@@ -3,18 +3,28 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FINNHUB_URL = "https://finnhub.io/api/v1";
+const BINANCE_URL = "https://api.binance.com/api/v3/ticker/24hr";
 const MAX_SYMBOLS = 12;
 
-type FinnhubQuote = {
-  c: number;
-  d: number;
-  dp: number;
-  h: number;
-  l: number;
-  o: number;
-  pc: number;
-  t: number;
+// Map your internal symbols to Binance USDT trading pairs.
+const CRYPTO_PAIRS: Record<string, string> = {
+  BTCUSD: "BTCUSDT",
+  ETHUSD: "ETHUSDT",
+  SOLUSD: "SOLUSDT",
+  XRPUSD: "XRPUSDT",
+  ADAUSD: "ADAUSDT",
+  DOGEUSD: "DOGEUSDT",
+};
+
+type BinanceTicker = {
+  lastPrice: string;
+  priceChange: string;
+  priceChangePercent: string;
+  prevClosePrice: string;
+  highPrice: string;
+  lowPrice: string;
+  openPrice: string;
+  closeTime: number;
 };
 
 function jsonResponse(data: unknown, status = 200) {
@@ -26,13 +36,22 @@ function jsonResponse(data: unknown, status = 200) {
   });
 }
 
+function unavailableQuote(symbol: string) {
+  return {
+    symbol,
+    available: false,
+    price: null,
+    change: null,
+    changePercent: null,
+    previousClose: null,
+    high: null,
+    low: null,
+    open: null,
+    timestamp: null,
+  };
+}
+
 export async function GET(request: NextRequest) {
-  const apiKey = process.env.FINNHUB_API_KEY;
-
-  if (!apiKey) {
-    return jsonResponse({ error: "Market data API is not configured." }, 500);
-  }
-
   const rawSymbols = request.nextUrl.searchParams.get("symbols");
 
   if (!rawSymbols) {
@@ -55,63 +74,88 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const validSymbols = symbols.every((symbol) =>
-    /^[A-Z0-9.-]{1,15}$/.test(symbol),
-  );
+  const invalidSymbols = symbols.filter((symbol) => !CRYPTO_PAIRS[symbol]);
 
-  if (!validSymbols) {
-    return jsonResponse({ error: "Invalid symbol format." }, 400);
+  if (invalidSymbols.length) {
+    return jsonResponse(
+      {
+        error: `Unsupported crypto symbols: ${invalidSymbols.join(", ")}`,
+      },
+      400,
+    );
   }
 
   try {
     const quotes = await Promise.all(
       symbols.map(async (symbol) => {
-        const url = new URL(`${FINNHUB_URL}/quote`);
-        url.searchParams.set("symbol", symbol);
-        url.searchParams.set("token", apiKey);
+        try {
+          const url = new URL(BINANCE_URL);
+          url.searchParams.set("symbol", CRYPTO_PAIRS[symbol]);
 
-        const response = await fetch(url.toString(), {
-          cache: "no-store",
-          signal: AbortSignal.timeout(10000),
-        });
+          const response = await fetch(url.toString(), {
+            cache: "no-store",
+            signal: AbortSignal.timeout(10000),
+          });
 
-        if (!response.ok) {
-          throw new Error(`Finnhub returned ${response.status}`);
+          if (!response.ok) {
+            throw new Error(`Binance returned ${response.status}`);
+          }
+
+          const data = (await response.json()) as BinanceTicker;
+
+          const price = Number(data.lastPrice);
+          const change = Number(data.priceChange);
+          const changePercent = Number(data.priceChangePercent);
+          const previousClose = Number(data.prevClosePrice);
+          const high = Number(data.highPrice);
+          const low = Number(data.lowPrice);
+          const open = Number(data.openPrice);
+
+          const available =
+            Number.isFinite(price) &&
+            price > 0 &&
+            Number.isFinite(data.closeTime) &&
+            data.closeTime > 0;
+
+          if (!available) {
+            return unavailableQuote(symbol);
+          }
+
+          return {
+            symbol,
+            available: true,
+            price,
+            change: Number.isFinite(change) ? change : null,
+            changePercent: Number.isFinite(changePercent)
+              ? changePercent
+              : null,
+            previousClose: Number.isFinite(previousClose)
+              ? previousClose
+              : null,
+            high: Number.isFinite(high) ? high : null,
+            low: Number.isFinite(low) ? low : null,
+            open: Number.isFinite(open) ? open : null,
+            timestamp: data.closeTime,
+          };
+        } catch (error) {
+          console.error(`Crypto quote error (${symbol}):`, error);
+          return unavailableQuote(symbol);
         }
-
-        const data = (await response.json()) as FinnhubQuote;
-
-        const available =
-          Number.isFinite(data.c) &&
-          data.c > 0 &&
-          Number.isFinite(data.t) &&
-          data.t > 0;
-
-        return {
-          symbol,
-          available,
-          price: available ? data.c : null,
-          change: available ? data.d : null,
-          changePercent: available ? data.dp : null,
-          previousClose: available ? data.pc : null,
-          high: available ? data.h : null,
-          low: available ? data.l : null,
-          open: available ? data.o : null,
-          timestamp: available ? data.t * 1000 : null,
-        };
       }),
     );
 
     return jsonResponse({
       quotes,
-      provider: "Finnhub",
+      provider: "Binance",
       fetchedAt: Date.now(),
     });
   } catch (error) {
-    console.error("Finnhub quote error:", error);
+    console.error("Crypto market data error:", error);
 
     return jsonResponse(
-      { error: "Unable to retrieve market quotes. Try again shortly." },
+      {
+        error: "Unable to retrieve cryptocurrency prices. Try again shortly.",
+      },
       502,
     );
   }

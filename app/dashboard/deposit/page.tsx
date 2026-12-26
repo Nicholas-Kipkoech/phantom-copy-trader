@@ -141,9 +141,11 @@ export default function DepositPageContent() {
               <ArrowDownCircle className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-white">Deposit Funds</h1>
+              <h1 className="text-3xl font-bold text-white">
+                Trade Your Coins
+              </h1>
               <p className="text-gray-400">
-                Fund your account securely with cryptocurrency
+                Connect your cryptocurrency wallets to your account
               </p>
             </div>
           </div>
@@ -282,9 +284,6 @@ export default function DepositPageContent() {
                       className="w-full pl-8 pr-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-gray-500 focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all"
                     />
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
-                    Minimum deposit: $100
-                  </p>
                 </div>
 
                 {/* File Upload */}

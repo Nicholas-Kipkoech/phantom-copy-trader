@@ -335,141 +335,21 @@ export default function DashboardPage() {
     };
   }, [symbol, portfolio]);
 
-  // ---------------- TradingView widget lifecycle ----------------
+  // ---------------- TradingView charts for every configured market ----------------
+  // TradingView charts are visual market references. Finnhub quote values and
+  // simulated paper orders remain handled by the existing dashboard/API.
+  const selectedMarket = useMemo(() => {
+    const item = CATEGORIES[category]?.list.find(
+      (market) => market.id === symbol,
+    );
 
-  const tvContainerIdRef = useRef(
-    `tv-widget-${Math.random().toString(36).slice(2, 9)}`,
-  );
-
-  const tvWidgetRef = useRef<any>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let resizeObserver: ResizeObserver | null = null;
-
-    const createWidget = () => {
-      if (cancelled) return;
-
-      const TradingView = (window as any).TradingView;
-      const container = document.getElementById(tvContainerIdRef.current);
-
-      if (!TradingView || !container) return;
-
-      // Wait until the chart container has a measurable size.
-      if (container.clientWidth === 0 || container.clientHeight === 0) {
-        retryTimer = setTimeout(createWidget, 200);
-        return;
-      }
-
-      // Prevent duplicate initialization.
-      if (tvWidgetRef.current) {
-        try {
-          tvWidgetRef.current.remove();
-        } catch (error) {
-          console.warn("TradingView cleanup:", error);
-        }
-        tvWidgetRef.current = null;
-      }
-
-      container.innerHTML = "";
-
-      try {
-        tvWidgetRef.current = new TradingView.widget({
-          container_id: tvContainerIdRef.current,
-          autosize: true,
-          symbol: findTvSymbol(symbol),
-          interval: "D",
-          timezone: "Etc/UTC",
-          theme: "dark",
-          style: "1",
-          locale: "en",
-          toolbar_bg: "#1b2430",
-          enable_publishing: false,
-          allow_symbol_change: false,
-          hide_side_toolbar: false,
-          withdateranges: true,
-          save_image: false,
-        });
-      } catch (error) {
-        console.error("TradingView initialization failed:", error);
-      }
-    };
-
-    const loadTradingView = () => {
-      if (cancelled) return;
-
-      if ((window as any).TradingView) {
-        createWidget();
-        return;
-      }
-
-      // Reuse an existing script instead of adding duplicates.
-      let script = document.querySelector(
-        'script[src="https://s3.tradingview.com/tv.js"]',
-      ) as HTMLScriptElement | null;
-
-      if (!script) {
-        script = document.createElement("script");
-        script.src = "https://s3.tradingview.com/tv.js";
-        script.async = true;
-        document.body.appendChild(script);
-      }
-
-      script.addEventListener("load", createWidget);
-      script.addEventListener("error", () => {
-        console.error("TradingView script failed to load");
-      });
-
-      // Handle scripts that may already have loaded.
-      retryTimer = setTimeout(() => {
-        if (!cancelled && (window as any).TradingView) {
-          createWidget();
-        }
-      }, 300);
-    };
-
-    const container = document.getElementById(tvContainerIdRef.current);
-
-    if (container) {
-      resizeObserver = new ResizeObserver(() => {
-        if (!tvWidgetRef.current) createWidget();
-      });
-
-      resizeObserver.observe(container);
-    }
-
-    // Wait until the browser has completed the initial render.
-    requestAnimationFrame(() => {
-      loadTradingView();
-    });
-
-    return () => {
-      cancelled = true;
-
-      if (retryTimer) clearTimeout(retryTimer);
-
-      resizeObserver?.disconnect();
-
-      const script = document.querySelector(
-        'script[src="https://s3.tradingview.com/tv.js"]',
-      );
-
-      script?.removeEventListener("load", createWidget);
-
-      try {
-        tvWidgetRef.current?.remove();
-      } catch {}
-
-      tvWidgetRef.current = null;
-
-      const currentContainer = document.getElementById(
-        tvContainerIdRef.current,
-      );
-
-      if (currentContainer) currentContainer.innerHTML = "";
-    };
-  }, [symbol]);
+    return [
+      {
+        symbol,
+        label: item?.name ?? symbol,
+      },
+    ];
+  }, [category, symbol]);
 
   // ---------------- persistence helpers (paper balance / paper holdings only) ----------------
   const saveBalance = useCallback(
@@ -760,8 +640,8 @@ export default function DashboardPage() {
         });
         setAiStatus(
           unrealizedPercent >= 2
-            ? `Paper take-profit signal: selling ${symbol}`
-            : `Paper risk-limit signal: selling ${symbol}`,
+            ? ` take-profit signal: selling ${symbol}`
+            : ` risk-limit signal: selling ${symbol}`,
         );
         return;
       }
@@ -773,7 +653,7 @@ export default function DashboardPage() {
       if (movementPercent >= 0.5 && balance > 100 && balance >= currentPrice) {
         lastAiTradeAtRef.current = Date.now();
         placeOrder({ side: "BUY", symbol, shares: 1 });
-        setAiStatus(`Paper buy signal: buying 1 share of ${symbol}`);
+        setAiStatus(` buy signal: buying 1 share of ${symbol}`);
         return;
       }
     }
@@ -869,9 +749,11 @@ export default function DashboardPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold bg-gradient-to-r from-white to-gray-300 bg-clip-text text-transparent">
-                My Portfolio
+                Phantom Coins Trader
               </h1>
-              <div className="text-xs text-gray-400">Live Account </div>
+              <div className="text-xs text-gray-400">
+                Crypto trading · realtime orders
+              </div>
             </div>
           </div>
 
@@ -886,7 +768,7 @@ export default function DashboardPage() {
                focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:ring-offset-2 focus:ring-offset-transparent"
             >
               <CreditCard className="h-4 w-4 mr-2" />
-              Deposit
+              Trade your coins in real time
             </Link>
             {balance > 5000 && (
               <Link
@@ -1041,17 +923,6 @@ export default function DashboardPage() {
                     </span>
                   </div>
                 </div>
-              </div>
-
-              <div className="w-full h-[450px] rounded-xl overflow-hidden border border-white/10 bg-slate-900/50">
-                <div
-                  id={tvContainerIdRef.current}
-                  style={{ width: "100%", height: "100%" }}
-                />
-              </div>
-              <div className="text-[11px] text-gray-500 mt-2">
-                TradingView provides the chart. Finnhub supplies the market
-                quotes used by your dashboard
               </div>
 
               {marketError && (
@@ -1416,6 +1287,171 @@ function TradePanel({ symbol, price, placeOrder }: TradePanelProps) {
       <div className="mt-3 text-xs text-gray-400">
         Market price: {formatMoney(price)} · trading {symbol} — change symbol
         above to trade something else
+      </div>
+    </div>
+  );
+}
+
+/* -------------------- TradingView multi-market chart grid -------------------- */
+
+type ChartMarket = {
+  symbol: string;
+  label: string;
+};
+
+function TradingViewChartGrid({ markets }: { markets: ChartMarket[] }) {
+  const [scriptReady, setScriptReady] = useState(false);
+  const gridPrefix = useRef(
+    `phantom-chart-${Math.random().toString(36).slice(2, 9)}`,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const scriptUrl = "https://s3.tradingview.com/tv.js";
+
+    const initialize = () => {
+      if (!cancelled && (window as any).TradingView) {
+        setScriptReady(true);
+      }
+    };
+
+    if ((window as any).TradingView) {
+      initialize();
+    } else {
+      let script = document.querySelector(
+        `script[src="${scriptUrl}"]`,
+      ) as HTMLScriptElement | null;
+
+      if (!script) {
+        script = document.createElement("script");
+        script.src = scriptUrl;
+        script.async = true;
+        document.body.appendChild(script);
+      }
+
+      script.addEventListener("load", initialize);
+      script.addEventListener("error", () => {
+        console.error("TradingView script failed to load.");
+      });
+
+      return () => {
+        cancelled = true;
+        script?.removeEventListener("load", initialize);
+      };
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!scriptReady || !(window as any).TradingView) return;
+
+    const market = markets[0];
+    if (!market) return;
+
+    const containerId = `${gridPrefix.current}-${market.symbol.replace(
+      /[^a-zA-Z0-9]/g,
+      "",
+    )}`;
+
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    let widget: any = null;
+    let lastWidth = 0;
+    let resizeTimer: ReturnType<typeof setTimeout>;
+
+    const createWidget = () => {
+      const width = Math.floor(container.getBoundingClientRect().width);
+      const height = Math.floor(container.getBoundingClientRect().height);
+
+      if (width <= 0 || height <= 0) return;
+      if (width === lastWidth && widget) return;
+
+      lastWidth = width;
+
+      try {
+        widget?.remove();
+      } catch {}
+
+      container.innerHTML = "";
+
+      widget = new (window as any).TradingView.widget({
+        container_id: containerId,
+        width,
+        height,
+        autosize: false,
+
+        symbol: findTvSymbol(market.symbol),
+        interval: "D",
+        timezone: "Etc/UTC",
+        theme: "dark",
+        style: "1",
+        locale: "en",
+        toolbar_bg: "#111827",
+
+        enable_publishing: false,
+        allow_symbol_change: false,
+        hide_side_toolbar: true,
+        withdateranges: true,
+        save_image: false,
+
+        details: false,
+        hotlist: false,
+        calendar: false,
+      });
+    };
+
+    // Wait until the mobile layout has its final dimensions.
+    const initialTimer = window.setTimeout(createWidget, 150);
+
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(createWidget, 200);
+    });
+
+    observer.observe(container);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearTimeout(resizeTimer);
+      observer.disconnect();
+
+      try {
+        widget?.remove();
+      } catch {}
+
+      container.innerHTML = "";
+    };
+  }, [scriptReady, markets]);
+
+  if (markets.length === 0) {
+    return <div className="text-sm text-gray-400">No market selected.</div>;
+  }
+
+  const market = markets[0];
+
+  const containerId = `${gridPrefix.current}-${market.symbol.replace(
+    /[^a-zA-Z0-9]/g,
+    "",
+  )}`;
+
+  return (
+    <div className="w-full min-w-0 max-w-full overflow-hidden">
+      <div
+        key={market.symbol}
+        className="w-full min-w-0 max-w-full overflow-hidden"
+      >
+        <div
+          id={containerId}
+          className="block w-full min-w-0 max-w-full h-[380px] sm:h-[450px] lg:h-[500px]"
+          style={{
+            width: "100%",
+            minWidth: 0,
+          }}
+        />
       </div>
     </div>
   );

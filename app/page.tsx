@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { motion } from "framer-motion";
 import {
   TrendingUp,
@@ -35,27 +34,21 @@ import Link from "next/link";
 /*                                BRAND LOGO                                  */
 /* -------------------------------------------------------------------------- */
 
-function StockPilotLogo({ footer = false }: { footer?: boolean }) {
+function PhantomCoinsTraderLogo({ footer = false }: { footer?: boolean }) {
   return (
     <Link
       href="/"
-      aria-label="StockPilot home"
-      className="flex items-center shrink-0"
+      aria-label="Phantom Coins Trader home"
+      className="flex items-center gap-3 shrink-0"
     >
-      <div
-        className={`relative overflow-hidden ${
-          footer ? "h-12 w-[190px]" : "h-11 w-[185px] sm:w-[205px]"
-        }`}
-      >
-        <Image
-          src="/stockpilot-logo.png"
-          alt="StockPilot - Your portfolio. On autopilot."
-          fill
-          priority={!footer}
-          sizes={footer ? "190px" : "205px"}
-          className="object-cover object-center"
-        />
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 text-slate-950">
+        <BrainCircuit className="h-6 w-6" />
       </div>
+      <span
+        className={`font-bold tracking-tight ${footer ? "text-xl" : "text-lg sm:text-xl"}`}
+      >
+        Phantom <span className="text-cyan-400">Coins Trader</span>
+      </span>
     </Link>
   );
 }
@@ -65,22 +58,21 @@ function StockPilotLogo({ footer = false }: { footer?: boolean }) {
 /* -------------------------------------------------------------------------- */
 
 const HERO_FEATURES = [
-  "Automated investing",
-  "Portfolio tracking",
-  "Customizable risk settings",
+  "AI-assisted crypto trading",
+  "SOL · ETH · BTC",
+  "Risk controls you configure",
 ];
 
 const CORE_FEATURES = [
   {
-    icon: <Copy className="h-10 w-10 text-emerald-400" />,
-    title: "Stock Copy Trading",
-    text: "Explore investment strategies and simulate following portfolios. Review holdings, allocation and historical performance before choosing a strategy to experiment with.",
+    icon: <BrainCircuit className="h-10 w-10 text-emerald-400" />,
+    title: "AI Crypto Automation",
+    text: "Configure an automated strategy to monitor crypto markets and act on signals. Connect a supported exchange or wallet integration before enabling live orders.",
   },
-
   {
     icon: <PieChart className="h-10 w-10 text-emerald-400" />,
-    title: "Portfolio Management",
-    text: "Monitor your real stocks and ETFs in one place. Track portfolio allocation, performance, exposure and changes over time.",
+    title: "Multi-Asset Portfolio",
+    text: "Track Bitcoin, Ethereum and Solana together. Review balances, allocation, trade history and portfolio performance in one place.",
   },
 ];
 
@@ -92,13 +84,13 @@ const PLATFORM_FEATURES = [
   },
   {
     icon: <LineChart className="h-10 w-10 text-cyan-400" />,
-    title: "Stock Market Insights",
-    text: "Explore stocks and ETFs, follow market movements and monitor the companies in your portfolio.",
+    title: "Crypto Market Insights",
+    text: "Monitor BTC, ETH and SOL price movements, volatility and market signals with data from connected providers.",
   },
   {
     icon: <Users className="h-10 w-10 text-emerald-400" />,
-    title: "Copy Investment Strategies",
-    text: "Discover investment strategies and examine their holdings, allocation and historical performance.",
+    title: "AI Trading Strategies",
+    text: "Review strategy rules, signal history and risk settings before deciding whether to enable automated execution.",
   },
   {
     icon: <Lock className="h-10 w-10 text-emerald-400" />,
@@ -107,8 +99,8 @@ const PLATFORM_FEATURES = [
   },
   {
     icon: <Zap className="h-10 w-10 text-cyan-400" />,
-    title: "Automated Portfolio Tools",
-    text: "Organize  recurring contributions, investment preferences and portfolio monitoring in one dashboard.",
+    title: "Automated Trade Controls",
+    text: "Set trade limits, position sizing, stop conditions and automation preferences in your dashboard.",
   },
 ];
 
@@ -116,84 +108,86 @@ const HOW_IT_WORKS = [
   {
     step: "01",
     title: "Create Your Account",
-    description:
-      "Register and create your StockPilot profile to explore the platform.",
+    description: "Register and create your Phantom Coins Trader account.",
     icon: <Users className="h-8 w-8" />,
   },
   {
     step: "02",
     title: "Set Your Goals",
     description:
-      "Explore investment objectives, preferred assets and different risk scenarios.",
+      "Choose Bitcoin, Ethereum or Solana and set your preferred risk limits.",
     icon: <Target className="h-8 w-8" />,
   },
   {
     step: "03",
     title: "Choose a Strategy",
     description:
-      "Explore stock portfolios and experiment with different investment strategies.",
+      "Configure an AI trading strategy and review its rules before activation.",
     icon: <Copy className="h-8 w-8" />,
   },
   {
     step: "04",
     title: "Automate Your Plan",
     description:
-      "Configure  recurring investments and monitor how your strategy performs.",
+      "Connect a supported trading provider, enable automation and monitor executed trades.",
     icon: <TrendingUp className="h-8 w-8" />,
   },
 ];
 
 const FAQ_ITEMS = [
   {
-    q: "What is stock copy trading?",
-    a: "Stock copy trading is an approach where someone follows another investment strategy or portfolio. StockPilot lets you explore and simulate this process for educational purposes.",
+    q: "Which cryptocurrencies can I trade?",
+    a: "Phantom Coins Trader is designed for Bitcoin (BTC), Ethereum (ETH) and Solana (SOL). Actual execution depends on the exchange, wallet and network integrations you configure.",
   },
   {
-    q: "How does automated investing work?",
-    a: "You can invest with scheduled contributions and predefined allocation rules. StockPilot run the resulting investment activity. It execute real brokerage orders.",
+    q: "How does automated trading work?",
+    a: "The trading engine can monitor market data, evaluate configured strategy signals and submit orders through a supported exchange API. Live trading requires a properly connected execution provider.",
   },
   {
-    q: "Can I explore ETFs?",
-    a: "Yes. The platform is designed around stocks and exchange-traded funds (ETFs). You can explore example investments and experiment with portfolio allocations.",
+    q: "Do I need to share my wallet seed phrase?",
+    a: "Never share your recovery phrase or private keys with a website or trading service. Use secure wallet connections or restricted API keys that cannot withdraw funds.",
   },
   {
-    q: "Can I control my investment risk?",
-    a: "You can experiment with portfolio allocations, diversification and simulated investment limits. These tools help illustrate risk management, but cannot eliminate market risk.",
+    q: "Can I control trading risk?",
+    a: "Risk controls may include position sizing, maximum exposure, stop conditions and a pause switch. These can reduce risk but cannot eliminate losses or market volatility.",
   },
   {
-    q: "Are investment returns guaranteed?",
-    a: "Yes, stock pilot is design to automate your options with expert AI model",
+    q: "Are profits guaranteed?",
+    a: "No. Cryptocurrency prices are volatile and automated strategies can lose money. Past performance and AI signals do not guarantee future results.",
   },
 ];
 
 const INVESTMENT_CATEGORIES = [
   {
-    symbol: "AAPL",
-    name: "Apple",
-    category: "Technology",
-    description: "Explore individual company investments.",
-    icon: "A",
+    symbol: "BTC",
+    name: "Bitcoin",
+    category: "Digital Asset",
+    description:
+      "Monitor and configure trading for the original cryptocurrency.",
+    icon: "₿",
   },
   {
-    symbol: "MSFT",
-    name: "Microsoft",
-    category: "Technology",
-    description: "Monitor established public companies.",
-    icon: "M",
+    symbol: "ETH",
+    name: "Ethereum",
+    category: "Digital Asset",
+    description:
+      "Track Ethereum market signals and automated strategy activity.",
+    icon: "Ξ",
   },
   {
-    symbol: "VOO",
-    name: "S&P 500 ETF",
-    category: "Index ETF",
-    description: "Explore broad-market index exposure.",
-    icon: "V",
+    symbol: "SOL",
+    name: "Solana",
+    category: "Digital Asset",
+    description: "Follow Solana market movements and strategy signals.",
+    icon: "◎",
   },
   {
-    symbol: "QQQ",
-    name: "Nasdaq-100 ETF",
-    category: "Index ETF",
-    description: "Explore large-cap growth-oriented exposure.",
-    icon: "Q",
+    symbol: "AI",
+    name: "Smart Execution",
+    category: "Automation",
+    description:
+      "Set your rules, monitor activity and manage automation controls.",
+    icon: "AI",
   },
 ];
 
@@ -214,7 +208,7 @@ export default function LandingPage() {
       <header className="fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#07131A]/90 backdrop-blur-xl">
         <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-20 items-center justify-between">
-            <StockPilotLogo />
+            <PhantomCoinsTraderLogo />
 
             <div className="hidden items-center gap-6 md:flex">
               <Link
@@ -339,7 +333,7 @@ export default function LandingPage() {
             className="mb-8 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400"
           >
             <Activity className="h-4 w-4" />
-            Smarter tools for modern investing
+            AI-powered crypto trading tools
           </motion.div>
 
           <motion.h1
@@ -348,10 +342,10 @@ export default function LandingPage() {
             transition={{ duration: 0.8 }}
             className="text-4xl font-extrabold leading-tight sm:text-6xl lg:text-7xl"
           >
-            Invest Smarter.
+            Trade Crypto Smarter.
             <br />
             <span className="bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
-              Explore Automated Strategies.
+              Automate BTC, ETH & SOL.
             </span>
           </motion.h1>
 
@@ -363,7 +357,7 @@ export default function LandingPage() {
           >
             Discover stock investment strategies, explore portfolios and
             experiment with automated investing tools. Understand the markets
-            and track your progress with StockPilot.
+            and track your progress with Phantom Coins Trader.
           </motion.p>
 
           <motion.div
@@ -400,7 +394,7 @@ export default function LandingPage() {
 
           <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs text-gray-400">
             <ShieldCheck className="h-4 w-4 text-emerald-400" />
-            Real trades are executed when market opens
+            Live execution requires a supported provider connection
           </div>
         </div>
       </section>
@@ -455,7 +449,7 @@ export default function LandingPage() {
           </div>
 
           <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
-            Everything You Need to Explore Investing
+            Tools for Automated Crypto Trading
           </h2>
 
           <p className="mx-auto mb-14 max-w-2xl text-gray-400">
@@ -493,9 +487,9 @@ export default function LandingPage() {
       <section id="markets" className="bg-[#07131A] px-6 py-24">
         <div className="mx-auto max-w-6xl">
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {INVESTMENT_CATEGORIES.map((stock, i) => (
+            {INVESTMENT_CATEGORIES.map((asset, i) => (
               <motion.div
-                key={stock.symbol}
+                key={asset.symbol}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -504,19 +498,19 @@ export default function LandingPage() {
               >
                 <div className="mb-6 flex items-center justify-between">
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-xl font-bold text-slate-950">
-                    {stock.icon}
+                    {asset.icon}
                   </div>
 
                   <span className="rounded-full bg-white/5 px-3 py-1 text-xs text-gray-400">
-                    {stock.category}
+                    {asset.category}
                   </span>
                 </div>
 
-                <div className="text-2xl font-bold">{stock.symbol}</div>
-                <div className="mt-1 text-sm text-gray-400">{stock.name}</div>
+                <div className="text-2xl font-bold">{asset.symbol}</div>
+                <div className="mt-1 text-sm text-gray-400">{asset.name}</div>
 
                 <p className="mt-4 text-sm text-gray-500">
-                  {stock.description}
+                  {asset.description}
                 </p>
               </motion.div>
             ))}
@@ -538,7 +532,7 @@ export default function LandingPage() {
             </div>
 
             <h2 className="mb-6 text-3xl font-bold leading-tight sm:text-4xl">
-              Make Your Investment Strategy More Consistent
+              Automate Your Crypto Strategy
             </h2>
 
             <p className="mb-8 leading-relaxed text-gray-400">
@@ -603,8 +597,10 @@ export default function LandingPage() {
           >
             <div className="mb-8 flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-400">Real investment plan</p>
-                <h3 className="mt-1 text-2xl font-bold">My Portfolio</h3>
+                <p className="text-sm text-gray-400">
+                  Crypto automation overview
+                </p>
+                <h3 className="mt-1 text-2xl font-bold">Crypto Portfolio</h3>
               </div>
 
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
@@ -615,7 +611,7 @@ export default function LandingPage() {
             <div className="mb-5 rounded-2xl border border-white/10 bg-black/40 p-5">
               <div className="mb-2 flex items-center justify-between">
                 <p className="text-sm text-gray-400">
-                  Target allocation example
+                  Illustrative asset allocation
                 </p>
                 <span className="text-xs text-emerald-400">Live</span>
               </div>
@@ -651,7 +647,9 @@ export default function LandingPage() {
 
                   <div>
                     <p className="text-sm font-medium">Recurring plan</p>
-                    <p className="text-xs text-gray-500">Example schedule</p>
+                    <p className="text-xs text-gray-500">
+                      Strategy preferences
+                    </p>
                   </div>
                 </div>
 
@@ -664,9 +662,7 @@ export default function LandingPage() {
 
                   <div>
                     <p className="text-sm font-medium">Portfolio review</p>
-                    <p className="text-xs text-gray-500">
-                      Simulated monitoring
-                    </p>
+                    <p className="text-xs text-gray-500">Market monitoring</p>
                   </div>
                 </div>
 
@@ -784,7 +780,7 @@ export default function LandingPage() {
 
             <p className="mx-auto max-w-2xl text-gray-400">
               Learn about different investment approaches and understand how
-              portfolios can be structured around the stock market.
+              portfolios can be structured around the crypto market.
             </p>
           </div>
 
@@ -867,7 +863,8 @@ export default function LandingPage() {
             </h2>
 
             <p className="text-gray-400">
-              Understand StockPilot and how simulated automated investing works.
+              Understand Phantom Coins Trader and how simulated automated
+              investing works.
             </p>
           </div>
 
@@ -923,11 +920,11 @@ export default function LandingPage() {
             </div>
 
             <h2 className="mb-5 text-3xl font-bold sm:text-4xl">
-              Start Exploring with StockPilot
+              Start with Phantom Coins Trader
             </h2>
 
             <p className="mx-auto mb-8 max-w-2xl text-gray-300">
-              Explore stock market opportunities, understand portfolio
+              Explore crypto market opportunities, understand portfolio
               strategies and experiment with automated investing in a live
               environment.
             </p>
@@ -962,13 +959,13 @@ export default function LandingPage() {
 
             <div>
               <div className="mb-5">
-                <StockPilotLogo footer />
+                <PhantomCoinsTraderLogo footer />
               </div>
 
               <p className="text-sm leading-relaxed text-gray-400">
-                Your portfolio. On autopilot. Explore stock strategies,
-                automated portfolio  and market insights with
-                StockPilot.
+                Your portfolio. On autopilot. Explore crypto strategies,
+                automated portfolio and market insights with Phantom Coins
+                Trader.
               </p>
             </div>
 
@@ -1080,7 +1077,7 @@ export default function LandingPage() {
                     href="/dashboard/portfolio"
                     className="transition hover:text-emerald-400"
                   >
-                    My Portfolio
+                    Crypto Portfolio
                   </Link>
                 </li>
 
@@ -1097,11 +1094,14 @@ export default function LandingPage() {
           </div>
 
           <div className="flex flex-col items-center justify-between gap-4 text-sm text-gray-500 sm:flex-row">
-            <p>© {new Date().getFullYear()} StockPilot. All rights reserved.</p>
+            <p>
+              © {new Date().getFullYear()} Phantom Coins Trader. All rights
+              reserved.
+            </p>
 
             <div className="flex items-center gap-2">
               <Globe className="h-4 w-4 text-emerald-400" />
-              <span>Investment and market analysis</span>
+              <span>Crypto markets · Automated trading</span>
             </div>
           </div>
         </div>

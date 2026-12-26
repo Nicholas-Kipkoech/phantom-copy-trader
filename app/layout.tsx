@@ -8,14 +8,15 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
+const geistMono = Geist({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Stocks copy trader - US stocks and EU",
-  description: "Automate your investments with confidence",
+  title: "Phantom Coins Trader | Crypto Trading Platform",
+  description:
+    "Explore automated cryptocurrency trading for Bitcoin, Ethereum, and Solana with Phantom Coins Trader.",
 };
 
 export default function RootLayout({
